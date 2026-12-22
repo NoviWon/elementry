@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff7ef">
+<title>2027 곰돌이 패브릭 달력</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ac:#5b8fb9;
+    --ink:#4a3a33;
+    --sun:#e0586a;
+    --sat:#4a86c9;
+    --font:'Jua','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    font-family:var(--font);
+    color:var(--ink);
+    min-height:100vh;
+    background-color:#fff9f2;
+    /* 깅엄 체크 패브릭 배경 */
+    background-image:
+      linear-gradient(color-mix(in srgb,var(--ac) 22%,transparent) 50%,transparent 50%),
+      linear-gradient(90deg,color-mix(in srgb,var(--ac) 22%,transparent) 50%,transparent 50%);
+    background-size:28px 28px;
+    transition:background-color .4s;
+    padding:max(12px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom));
+  }
+  .app{max-width:430px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+
+  /* 곰돌이 장면 */
+  .scene{
+    position:relative;border-radius:26px;overflow:hidden;
+    box-shadow:0 6px 0 rgba(0,0,0,.08),0 10px 24px rgba(80,50,30,.18);
+    background:#ddd;
+  }
+  .scene svg{display:block;width:100%;height:auto}
+  .scene.pop svg{animation:pop .45s cubic-bezier(.2,.9,.3,1.3)}
+  @keyframes pop{from{opacity:.2;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+  .bubble{
+    position:absolute;left:12px;bottom:12px;right:12px;
+    background:rgba(255,255,255,.92);border-radius:16px;padding:8px 14px;
+    font-size:14px;text-align:center;
+    box-shadow:0 2px 0 rgba(0,0,0,.08);
+  }
+
+  /* 패브릭 카드 */
+  .card{
+    position:relative;background:#fffdf9;border-radius:24px;
+    padding:16px 14px 14px;
+    box-shadow:0 5px 0 rgba(0,0,0,.07),0 10px 22px rgba(80,50,30,.12);
+  }
+  .card::before{
+    content:"";position:absolute;inset:6px;border-radius:19px;
+    border:2px dashed color-mix(in srgb,var(--ac) 55%,#fff);pointer-events:none;
+  }
+
+  .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;position:relative}
+  .head .title{text-align:center;line-height:1.05}
+  .head .yr{font-size:13px;color:#9a8478;letter-spacing:2px}
+  .head .mo{font-size:38px;color:var(--ac)}
+  .head .en{font-size:12px;color:#b3a196;letter-spacing:3px;text-transform:uppercase}
+  .nav{
+    width:46px;height:46px;border-radius:50%;border:0;
+    background:var(--ac);color:#fff;font-size:24px;font-family:var(--font);
+    box-shadow:0 3px 0 color-mix(in srgb,var(--ac) 65%,#000);
+    cursor:pointer;display:grid;place-items:center;
+  }
+  .nav:active{transform:translateY(2px);box-shadow:0 1px 0 color-mix(in srgb,var(--ac) 65%,#000)}
+  .nav:disabled{opacity:.3;cursor:default}
+
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none;position:relative}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    flex:0 0 auto;min-width:44px;height:34px;padding:0 10px;border-radius:17px;
+    border:2px dashed color-mix(in srgb,var(--ac) 50%,#fff);
+    background:#fff;color:var(--ac);font-family:var(--font);font-size:15px;cursor:pointer;
+  }
+  .tab.on{background:var(--ac);color:#fff;border-style:solid;border-color:var(--ac)}
+
+  .dow,.grid{display:grid;grid-template-columns:repeat(7,1fr);position:relative}
+  .dow div{text-align:center;font-size:13px;padding:4px 0 6px;color:#8c7a70}
+  .dow div:first-child,.grid .sun{color:var(--sun)}
+  .dow div:last-child,.grid .sat{color:var(--sat)}
+  .grid{gap:3px}
+  .cell{
+    aspect-ratio:1/1.12;border-radius:12px;border:0;background:transparent;
+    font-family:var(--font);font-size:17px;color:var(--ink);
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+    padding-top:6px;cursor:pointer;position:relative;
+  }
+  .cell.empty{pointer-events:none}
+  .cell.sun{color:var(--sun)} .cell.sat{color:var(--sat)}
+  .cell small{font-size:9px;line-height:1.1;margin-top:2px;color:var(--sun);max-width:100%;overflow:hidden;white-space:nowrap}
+  .cell.today::after{
+    content:"";position:absolute;inset:2px;border-radius:12px;
+    border:2.5px dashed var(--ac);pointer-events:none;
+  }
+  .cell.sel{background:color-mix(in srgb,var(--ac) 18%,#fff)}
+  .cell.hol{background:color-mix(in srgb,var(--sun) 9%,transparent)}
+  .cell.sel.hol{background:color-mix(in srgb,var(--ac) 18%,#fff)}
+
+  .info{
+    position:relative;margin-top:10px;padding:10px 12px;border-radius:14px;
+    background:color-mix(in srgb,var(--ac) 12%,#fff);font-size:14px;text-align:center;min-height:40px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .hols{position:relative;margin:10px 4px 0;font-size:13px;color:#7d6b61;line-height:1.7}
+  .hols b{color:var(--sun);font-weight:normal;display:inline-block;min-width:68px}
+  .foot{text-align:center;font-size:11px;color:#a89a90;padding:4px 10px 0;line-height:1.6}
+</style>
+</head>
+<body>
+
+<!-- 패브릭(펠트) 질감 필터 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="fabric" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="3" result="t"/>
+      <feDiffuseLighting in="t" lighting-color="#ffffff" surfaceScale="1.6" result="l">
+        <feDistantLight azimuth="50" elevation="62"/>
+      </feDiffuseLighting>
+      <feComposite in="SourceGraphic" in2="l" operator="arithmetic" k1="1.22" k2="0" k3="0" k4="0" result="r"/>
+      <feComposite in="r" in2="SourceAlpha" operator="in"/>
+    </filter>
+  </defs>
+</svg>
+
+<main class="app">
+  <section class="scene" id="scene"></section>
+
+  <section class="card">
+    <div class="head">
+      <button class="nav" id="prev" aria-label="이전 달">‹</button>
+      <div class="title">
+        <div class="yr">2027</div>
+        <div class="mo" id="moName">1월</div>
+        <div class="en" id="enName">January</div>
+      </div>
+      <button class="nav" id="next" aria-label="다음 달">›</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="dow"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
+    <div class="grid" id="grid"></div>
+    <div class="info" id="info"></div>
+    <div class="hols" id="hols"></div>
+  </section>
+
+  <div class="foot">좌우로 밀어서 달을 넘길 수 있어요 🧸<br>공휴일은 2027년 기준이며, 음력 기반 날짜·대체공휴일은 공식 달력으로 한 번 더 확인해 주세요.</div>
+</main>
+
+<script>
+(function(){
+  const YEAR = 2027;
+
+  /* ---------- 공휴일 (월, 일, 이름, 칸에 표시할 짧은 이름) ---------- */
+  const HOL = [
+    [1,1,'신정','신정'],
+    [2,5,'설날 연휴','설연휴'],[2,6,'설날','설날'],[2,7,'설날 연휴','설연휴'],[2,8,'대체공휴일(설날)','대체'],
+    [3,1,'삼일절','삼일절'],
+    [5,5,'어린이날','어린이날'],[5,13,'부처님오신날','부처님'],
+    [6,6,'현충일','현충일'],
+    [8,15,'광복절','광복절'],[8,16,'대체공휴일(광복절)','대체'],
+    [9,14,'추석 연휴','추석연휴'],[9,15,'추석','추석'],[9,16,'추석 연휴','추석연휴'],
+    [10,3,'개천절','개천절'],[10,4,'대체공휴일(개천절)','대체'],
+    [10,9,'한글날','한글날'],[10,11,'대체공휴일(한글날)','대체'],
+    [12,25,'성탄절','성탄절'],[12,27,'대체공휴일(성탄절)','대체']
+  ];
+  const holMap = {};
+  HOL.forEach(h => holMap[h[0]+'-'+h[1]] = h);
+
+  /* ---------- SVG 도우미: 박음질(스티치) 느낌의 패브릭 도형 ---------- */
+  const S = (d, fill, ex='') =>
+    `<path d="${d}" fill="${fill}" stroke="rgba(70,35,20,.24)" stroke-width="2.6" stroke-linejoin="round" ${ex}/>` +
+    `<path d="${d}" fill="none" stroke="rgba(255,255,255,.82)" stroke-width="1.3" stroke-dasharray="3.5 3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const P = (d, fill, tf='', ex='') => `<g${tf?` transform="${tf}"`:''}>${S(d,fill,ex)}</g>`;
+  const ell = (cx,cy,rx,ry) => `M${cx-rx} ${cy}a${rx} ${ry} 0 1 0 ${2*rx} 0a${rx} ${ry} 0 1 0 ${-2*rx} 0Z`;
+  const G = (tf, inner) => `<g transform="${tf}">${inner}</g>`;
+
+  const SH = {
+    heart : c => S('M0 7 C-16 -4 -9 -14 0 -6 C9 -14 16 -4 0 7Z', c),
+    leaf  : c => S('M0 -10 C10 -6 10 6 0 12 C-10 6 -10 -6 0 -10Z', c) + '<path d="M0 -6 V9" stroke="rgba(255,255,255,.7)" stroke-width="1.2" fill="none"/>',
+    drop  : c => S('M0 -9 C7 0 7 7 0 7 C-7 7 -7 0 0 -9Z', c),
+    petal : c => S('M0 -7 C7 -7 8 3 0 8 C-8 3 -7 -7 0 -7Z', c),
+    star  : c => S('M0 -9 L2.6 -3 L9 -2.8 L4 1.5 L5.6 8 L0 4.5 L-5.6 8 L-4 1.5 L-9 -2.8 L-2.6 -3Z', c),
+    dot   : c => `<circle r="4" fill="${c}"/>`,
+    bat   : c => `<path d="M0 0 Q-10 -12 -22 -2 Q-15 -3 -11 4 Q-5 -1 0 5 Q5 -1 11 4 Q15 -3 22 -2 Q10 -12 0 0Z" fill="${c}"/>`,
+    flower: c => {
+      let s='';
+      for(let i=0;i<5;i++){
+        const a=(i*72-90)*Math.PI/180;
+        s+=`<circle cx="${(Math.cos(a)*6.5).toFixed(2)}" cy="${(Math.sin(a)*6.5).toFixed(2)}" r="5.5" fill="${c}" stroke="rgba(70,35,20,.22)" stroke-width="1"/>`;
+      }
+      return s+'<circle r="4" fill="#ffd45a" stroke="rgba(70,35,20,.2)" stroke-width="1"/>';
+    }
+  };
+  const deco = arr => arr.map(([k,x,y,s,r,c]) =>
+    `<g transform="translate(${x} ${y}) rotate(${r||0}) scale(${s||1})">${SH[k](c)}</g>`).join('');
+  const fl = (x,y,s,c) => `<g transform="translate(${x} ${y}) scale(${s})">${SH.flower(c)}</g>`;
+
+  const PTS=[[28,38],[72,70],[40,112],[84,150],[26,192],[70,214],[332,36],[290,66],[320,112],[276,152],[334,192],[292,216]];
+  const sc = (kinds, cols, sz=1, rot=true) => deco(PTS.map((p,i)=>
+    [kinds[i%kinds.length],p[0],p[1],sz*(0.8+((i*37)%5)/10),rot?((i*53)%90-45):0,cols[i%cols.length]]));
+
+  const scarf = c =>
+    P('M64 124 Q120 150 176 124 L180 144 Q120 172 60 144Z', c) +
+    P('M146 152 h22 l8 38 h-24Z', c);
+
+  const santaOrBeanie = (c, pom) =>
+    P('M66 66 C66 26 96 4 138 6 C164 8 176 40 176 66Z', c) +
+    P('M60 62 h120 a9 9 0 0 1 0 18 h-120 a9 9 0 0 1 0 -18Z', '#fffaf0') +
+    `<g>${S(ell(140,8,11,11), pom)}</g>`;
+
+  const umbrella = () => {
+    let d='M28 44 C28 -10 212 -10 212 44';
+    const w=184/6;
+    for(let i=0;i<6;i++){ const x1=212-w*i, x2=212-w*(i+1); d+=` Q${(x1+x2)/2} 32 ${x2} 44`; }
+    return G('rotate(-9 120 44)',
+      P(d+'Z','#e8647a') +
+      P('M120 -2 C100 6 70 24 62 44 L78 44 C84 28 104 10 120 -2Z','#ffd9e0') +
+      P('M120 -2 C140 6 170 24 178 44 L162 44 C156 28 136 10 120 -2Z','#ffd9e0') +
+      `<circle cx="120" cy="-1" r="4" fill="#8b5a3c"/>`);
+  };
+
+  /* ---------- 월별 테마 ---------- */
+  const T = [
+    { en:'January', ko:'1월', fur:'#d9b38c', light:'#f3e0c8', bg:'#cfe3f1', ac:'#5b8fb9',
+      msg:'새해 복 많이 받아요! 눈 오는 날 털모자 곰돌이',
+      deco:()=>P('M0 218 Q60 196 120 214 T240 212 T360 204 V250 H0Z','#fff')+sc(['dot','dot','dot','star'],['#fff','#fff','#eaf4fb','#ffe58a']),
+      back:()=>'', front:()=>scarf('#e86a6a')+santaOrBeanie('#d94f4f','#fff')},
+    { en:'February', ko:'2월', fur:'#eab0bd', light:'#fbe3e8', bg:'#f8d3dc', ac:'#d9687f',
+      msg:'사랑을 가득 담아서, 하트 안은 핑크 곰돌이',
+      deco:()=>sc(['heart'],['#ff8fa8','#ffc2d1','#e8546f']),
+      back:()=>'',
+      front:()=>
+        P('M120 130 l-20 -11 v22Z','#e8546f')+P('M120 130 l20 -11 v22Z','#e8546f')+`<g>${S(ell(120,130,6,6),'#ff8fa8')}</g>`+
+        G('translate(120 160) scale(2.7)',SH.heart('#ff6b88'))},
+    { en:'March', ko:'3월', fur:'#f0d49a', light:'#fbeccb', bg:'#d7ecc9', ac:'#6fae56',
+      msg:'봄이 왔어요! 꽃관을 쓴 곰돌이',
+      deco:()=>sc(['flower','leaf'],['#ff9fc0','#6fbf5f','#fff','#6fbf5f','#ffd45a','#6fbf5f']),
+      back:()=>'',
+      front:()=>`<path d="M70 60 Q120 20 170 60" stroke="#6fae56" stroke-width="6" fill="none" stroke-linecap="round"/>`+
+        fl(80,50,1.05,'#ff9fc0')+fl(100,38,1.1,'#fff')+fl(120,33,1.2,'#ffd45a')+fl(140,38,1.1,'#fff')+fl(160,50,1.05,'#ff9fc0')},
+    { en:'April', ko:'4월', fur:'#f2c6cf', light:'#fdebee', bg:'#fbdbe6', ac:'#e07a9b',
+      msg:'벚꽃 흩날리는 날, 리본을 단 곰돌이',
+      deco:()=>sc(['petal'],['#ffb6cc','#ffd3e0','#fff']),
+      back:()=>`<path d="M224 218 C204 160 238 120 214 66" stroke="#8b5a3c" stroke-width="6" fill="none" stroke-linecap="round"/>`+
+        fl(214,66,1.5,'#ffb6cc')+fl(230,104,1.3,'#ffd3e0')+fl(208,138,1.4,'#ffb6cc')+fl(228,172,1.3,'#fff'),
+      front:()=>G('translate(84 44) rotate(-18)',P('M0 0 l-20 -12 v24Z','#ff7aa2')+P('M0 0 l20 -12 v24Z','#ff7aa2')+`<g>${S(ell(0,0,6,6),'#ffb6cc')}</g>`)},
+    { en:'May', ko:'5월', fur:'#c9a27a', light:'#ecd6bd', bg:'#d9efc0', ac:'#5aa04a',
+      msg:'가정의 달, 카네이션 꽃다발을 안은 곰돌이',
+      deco:()=>sc(['leaf','flower'],['#6fbf5f','#ff7a7a','#8ed06b','#ffd45a']),
+      back:()=>G('translate(96 152) rotate(-50) scale(1.5)',SH.leaf('#6fbf5f'))+G('translate(144 152) rotate(50) scale(1.5)',SH.leaf('#6fbf5f')),
+      front:()=>P('M90 156 L150 156 L132 198 L108 198Z','#fff1c9')+
+        fl(98,148,1.35,'#e84b5c')+fl(142,148,1.35,'#ffc2d1')+fl(120,138,1.45,'#ff7a8c')},
+    { en:'June', ko:'6월', fur:'#b9d4e8', light:'#e3eef7', bg:'#bcd9ee', ac:'#4a8fc2',
+      msg:'주룩주룩 비 오는 날, 우산 쓴 파랑 곰돌이',
+      deco:()=>sc(['drop'],['#7fb8e6','#a9d0f0','#fff'])+
+        `<g fill="#fff"><circle cx="48" cy="36" r="14"/><circle cx="66" cy="32" r="18"/><circle cx="86" cy="38" r="13"/>`+
+        `<circle cx="294" cy="30" r="13"/><circle cx="312" cy="26" r="17"/><circle cx="332" cy="34" r="12"/></g>`,
+      back:umbrella, front:()=>''},
+    { en:'July', ko:'7월', fur:'#e8c07d', light:'#f8e5bd', bg:'#9fd8e6', ac:'#2fa4c0',
+      msg:'슝~ 바다로 떠나요! 튜브 낀 곰돌이',
+      deco:()=>P('M0 206 Q30 190 60 206 T120 206 T180 206 T240 206 T300 206 T360 206 V250 H0Z','#6cc3dd')+
+        G('translate(316 48)',`<circle r="22" fill="#ffd45a"/><circle r="32" fill="none" stroke="#ffd45a" stroke-width="5" stroke-dasharray="5 9"/>`)+
+        sc(['dot'],['rgba(255,255,255,.85)'],1.1,false),
+      back:()=>'',
+      front:()=>`<path d="${ell(120,158,66,30)}${ell(120,158,36,14)}" fill="#ff7b7b" fill-rule="evenodd" stroke="rgba(70,35,20,.24)" stroke-width="2.6"/>`+
+        `<ellipse cx="120" cy="158" rx="51" ry="22" fill="none" stroke="#fff" stroke-width="11" stroke-dasharray="22 34" opacity=".95"/>`+
+        `<path d="${ell(120,158,66,30)}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.3" stroke-dasharray="3.5 3.5"/>`},
+    { en:'August', ko:'8월', fur:'#d9a066', light:'#f0d3ad', bg:'#ffe3a3', ac:'#e09a1a',
+      msg:'쨍쨍 여름! 선글라스 쓰고 수박 한입',
+      deco:()=>G('translate(304 54)',`<circle r="28" fill="#ffb703"/><circle r="40" fill="none" stroke="#ffb703" stroke-width="6" stroke-dasharray="6 9"/>`)+
+        sc(['dot'],['#fff3c4'],1,false),
+      back:()=>'',
+      front:()=>
+        P('M78 136 A42 42 0 0 0 162 136Z','#58a35a')+P('M85 136 A35 35 0 0 0 155 136Z','#ef5b5b')+
+        `<g fill="#3a2a22"><ellipse cx="104" cy="150" rx="2.4" ry="4"/><ellipse cx="120" cy="158" rx="2.4" ry="4"/><ellipse cx="136" cy="150" rx="2.4" ry="4"/><ellipse cx="112" cy="144" rx="2.2" ry="3.6"/><ellipse cx="128" cy="144" rx="2.2" ry="3.6"/></g>`+
+        P(ell(97,80,17,13),'#2f2f3a')+P(ell(143,80,17,13),'#2f2f3a')+
+        `<path d="M114 78 Q120 73 126 78 M80 78 L68 72 M160 78 L172 72" stroke="#2f2f3a" stroke-width="3" fill="none" stroke-linecap="round"/>`+
+        `<ellipse cx="91" cy="75" rx="5" ry="3" fill="#fff" opacity=".55"/><ellipse cx="137" cy="75" rx="5" ry="3" fill="#fff" opacity=".55"/>`},
+    { en:'September', ko:'9월', fur:'#c4a484', light:'#ead9c3', bg:'#3b4a82', ac:'#5b6bb8',
+      msg:'휘영청 보름달, 토끼 귀 쓴 추석 곰돌이',
+      deco:()=>G('translate(300 62)',`<circle r="34" fill="#fff2a8"/><circle cx="-10" cy="-8" r="7" fill="#f0dd84"/><circle cx="10" cy="10" r="9" fill="#f0dd84"/><circle cx="8" cy="-14" r="4" fill="#f0dd84"/>`)+
+        sc(['star','dot'],['#fff2a8']),
+      back:()=>G('rotate(-12 95 44)',P(ell(95,20,13,30),'#f5ede3')+P(ell(95,22,6,22),'#f5b5c0'))+
+               G('rotate(12 145 44)',P(ell(145,20,13,30),'#f5ede3')+P(ell(145,22,6,22),'#f5b5c0')),
+      front:()=>P('M92 170 a18 16 0 0 1 36 0Z','#fff7e6')+P('M118 176 a18 16 0 0 1 36 0Z','#cfe8c0')+P('M104 184 a16 14 0 0 1 32 0Z','#ffe3ea')},
+    { en:'October', ko:'10월', fur:'#d98e4a', light:'#f2cc9f', bg:'#6a4d93', ac:'#8a5cc0',
+      msg:'트릭 오어 트릿! 마녀 모자 쓴 할로윈 곰돌이',
+      deco:()=>deco([['bat',54,54,1,0,'#241b3a'],['bat',312,78,1.2,0,'#241b3a'],['bat',58,190,.9,0,'#241b3a'],['bat',296,200,1,0,'#241b3a']])+
+        sc(['star'],['#ffb347'],.8),
+      back:()=>'',
+      front:()=>
+        P(ell(120,52,66,11),'#5a3d8a')+
+        P('M84 52 Q104 20 112 -10 Q119 -16 126 -8 Q130 24 156 52Z','#6b4a9e')+
+        P('M90 42 L150 42 L153 52 L87 52Z','#f0a030')+
+        P('M116 40 h8 v14 h-8Z','#ffd45a')+
+        P('M116 138 h8 v9 h-8Z','#5c8a3a')+
+        P(ell(120,164,29,23),'#f08a24')+P(ell(106,164,11,22),'#f79a3a')+P(ell(134,164,11,22),'#f79a3a')+P(ell(120,164,9,23),'#f08a24')+
+        `<path d="M108 160 l6 0 l-3 -6Z M126 160 l6 0 l-3 -6Z" fill="#3a2410"/><path d="M109 171 Q120 180 131 171" stroke="#3a2410" stroke-width="2.6" fill="none" stroke-linecap="round"/>`},
+    { en:'November', ko:'11월', fur:'#a9744f', light:'#dcb999', bg:'#f2c48d', ac:'#cf7a2f',
+      msg:'낙엽 사각사각, 베레모 쓴 가을 곰돌이',
+      deco:()=>sc(['leaf'],['#e8743b','#d94a3a','#f0b429','#c9772b'],1.1),
+      back:()=>'',
+      front:()=>scarf('#e8863b')+G('rotate(-8 120 46)',P('M117 26 h7 v9 h-7Z','#7a3a2a')+P(ell(120,46,50,17),'#b5523b'))},
+    { en:'December', ko:'12월', fur:'#c98b6b', light:'#ecc9b2', bg:'#3f7a5a', ac:'#2f7a52',
+      msg:'메리 크리스마스! 선물을 안은 산타 곰돌이',
+      deco:()=>P('M0 218 Q60 198 120 214 T240 212 T360 204 V250 H0Z','#fff')+sc(['dot','star'],['#fff','#ffd95a']),
+      back:()=>'',
+      front:()=>santaOrBeanie('#d9363e','#fff')+
+        P('M92 152 h56 v36 h-56Z','#4aa36c')+P('M88 146 h64 v12 h-64Z','#3b8d5a')+P('M115 146 h10 v42 h-10Z','#e84b4b')+
+        P('M120 146 q-24 -24 -22 -4 q2 10 22 4Z','#e84b4b')+P('M120 146 q24 -24 22 -4 q-2 10 -22 4Z','#e84b4b')}
+  ];
+
+  /* ---------- 곰돌이 인형 ---------- */
+  function bear(t){
+    const f=t.fur, l=t.light, dark='#4a2e22';
+    return t.back() +
+      /* 귀 */
+      P(ell(72,46,20,20),f)+P(ell(168,46,20,20),f)+P(ell(72,47,11,11),l)+P(ell(168,47,11,11),l)+
+      /* 다리 */
+      P(ell(80,190,24,17),f)+P(ell(160,190,24,17),f)+P(ell(80,192,12,8),l)+P(ell(160,192,12,8),l)+
+      /* 몸 */
+      P(ell(120,150,52,46),f)+
+      P(ell(68,140,16,28),f,'rotate(20 68 140)')+P(ell(172,140,16,28),f,'rotate(-20 172 140)')+
+      P(ell(120,154,30,27),l)+
+      /* 머리 */
+      P(ell(120,85,56,48),f)+
+      P(ell(120,100,24,18),l)+
+      `<ellipse cx="120" cy="92" rx="8.5" ry="6" fill="${dark}"/><ellipse cx="118" cy="90.2" rx="2.6" ry="1.6" fill="#fff" opacity=".5"/>`+
+      `<path d="M120 98 V104 M120 104 Q113 111 106 106 M120 104 Q127 111 134 106" stroke="${dark}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`+
+      `<circle cx="97" cy="80" r="5.4" fill="${dark}"/><circle cx="143" cy="80" r="5.4" fill="${dark}"/>`+
+      `<circle cx="95.4" cy="78.2" r="1.7" fill="#fff"/><circle cx="141.4" cy="78.2" r="1.7" fill="#fff"/>`+
+      `<ellipse cx="85" cy="98" rx="9" ry="6" fill="#ff9aa8" opacity=".5"/><ellipse cx="155" cy="98" rx="9" ry="6" fill="#ff9aa8" opacity=".5"/>`+
+      t.front();
+  }
+
+  function sceneSVG(t){
+    return `<svg viewBox="0 0 360 250" role="img" aria-label="${t.ko} 곰돌이 인형">
+      <rect width="360" height="250" fill="${t.bg}" filter="url(#fabric)"/>
+      <g filter="url(#fabric)">${t.deco()}</g>
+      <g transform="translate(60 14)" filter="url(#fabric)">${bear(t)}</g>
+      <rect x="7" y="7" width="346" height="236" rx="20" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2" stroke-dasharray="7 6" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  /* ---------- 달력 ---------- */
+  const $ = id => document.getElementById(id);
+  const DOWN = ['일','월','화','수','목','금','토'];
+  const now = new Date();
+  let month = (now.getFullYear() === YEAR) ? now.getMonth() : 0;
+  const hashM = parseInt(location.hash.slice(1), 10);
+  if (hashM >= 1 && hashM <= 12) month = hashM - 1;
+  let sel = null; // 선택한 날짜
+
+  const tabs = $('tabs');
+  T.forEach((t,i)=>{
+    const b=document.createElement('button');
+    b.className='tab'; b.textContent=t.ko; b.type='button';
+    b.onclick=()=>go(i);
+    tabs.appendChild(b);
+  });
+
+  function infoText(m,d){
+    const dow = DOWN[new Date(YEAR,m,d).getDay()];
+    const h = holMap[(m+1)+'-'+d];
+    return `${YEAR}년 ${m+1}월 ${d}일 ${dow}요일` + (h ? ` · 🎉 ${h[2]}` : '');
+  }
+
+  function render(animate){
+    const t = T[month];
+    document.documentElement.style.setProperty('--ac', t.ac);
+    document.querySelector('meta[name=theme-color]').content = t.bg;
+    $('moName').textContent = t.ko;
+    $('enName').textContent = t.en;
+    $('prev').disabled = month===0;
+    $('next').disabled = month===11;
+    [...tabs.children].forEach((b,i)=>b.classList.toggle('on',i===month));
+    tabs.children[month].scrollIntoView({inline:'center',block:'nearest',behavior:animate?'smooth':'auto'});
+
+    const sc_ = $('scene');
+    sc_.innerHTML = sceneSVG(t) + `<div class="bubble">${t.msg}</div>`;
+    if(animate){ sc_.classList.remove('pop'); void sc_.offsetWidth; sc_.classList.add('pop'); }
+
+    const first = new Date(YEAR,month,1).getDay();
+    const days = new Date(YEAR,month+1,0).getDate();
+    let html='';
+    for(let i=0;i<first;i++) html+='<div class="cell empty"></div>';
+    for(let d=1; d<=days; d++){
+      const dow=(first+d-1)%7;
+      const h=holMap[(month+1)+'-'+d];
+      const cls=['cell'];
+      if(dow===0||h) cls.push('sun'); else if(dow===6) cls.push('sat');
+      if(h) cls.push('hol');
+      if(now.getFullYear()===YEAR && now.getMonth()===month && now.getDate()===d) cls.push('today');
+      if(sel && sel[0]===month && sel[1]===d) cls.push('sel');
+      html+=`<button type="button" class="${cls.join(' ')}" data-d="${d}">${d}${h?`<small>${h[3]}</small>`:''}</button>`;
+    }
+    $('grid').innerHTML = html;
+
+    if(sel && sel[0]===month) $('info').textContent = infoText(month, sel[1]);
+    else $('info').textContent = '날짜를 눌러 보세요 🧸';
+
+    const list = HOL.filter(h=>h[0]===month+1);
+    $('hols').innerHTML = list.length
+      ? list.map(h=>{const dw=DOWN[new Date(YEAR,month,h[1]).getDay()];return `<div><b>${h[1]}일 (${dw})</b>${h[2]}</div>`;}).join('')
+      : '<div>이번 달은 공휴일이 없어요.</div>';
+  }
+
+  function go(m){
+    if(m<0||m>11||m===month) return;
+    month=m; history.replaceState(null,'','#'+(m+1)); render(true);
+  }
+
+  $('prev').onclick=()=>go(month-1);
+  $('next').onclick=()=>go(month+1);
+  $('grid').addEventListener('click',e=>{
+    const c=e.target.closest('.cell[data-d]'); if(!c) return;
+    sel=[month,+c.dataset.d]; render(false);
+  });
+  window.addEventListener('keydown',e=>{
+    if(e.key==='ArrowLeft') go(month-1);
+    if(e.key==='ArrowRight') go(month+1);
+  });
+
+  /* 스와이프로 월 변경 */
+  let sx=0, sy=0;
+  document.addEventListener('touchstart',e=>{sx=e.touches[0].clientX; sy=e.touches[0].clientY;},{passive:true});
+  document.addEventListener('touchend',e=>{
+    const dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy;
+    if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.6){
+      if(e.target.closest('.tabs')) return;
+      go(month + (dx<0?1:-1));
+    }
+  },{passive:true});
+
+  render(false);
+})();
+</script>
+</body>
+</html>
