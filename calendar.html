@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>꒰১Calendar໒꒱</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Batang:wght@400;700&family=Jua&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F7F7F8;
+      color: #18181B;
+      font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+    .panel-card {
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    }
+    /* 메인 9:16 달력 캔버스: 빈 배경에서는 세로 스크롤(pan-y) 허용 */
+    .main-scroll-canvas {
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    /* 천 자르기 그리기 패드: 그리는 동안에만 터치 고정 */
+    .cutter-draw-canvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F4F4F5; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: #D4D4D8; border-radius: 999px; }
+    input[type="range"] {
+      accent-color: #18181B;
+      height: 4px;
+    }
+    input[type="checkbox"] {
+      accent-color: #18181B;
+    }
+    @keyframes popUp {
+      0% { transform: translate(-50%, 10px) scale(0.96); opacity: 0; }
+      100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    }
+    .toast-anim { animation: popUp 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 -->
+  <header class="sticky top-0 z-30 bg-white border-b border-[#E5E7EB]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 shrink-0 rounded-lg bg-[#18181B] text-white flex items-center justify-center text-sm font-bold">
+          C
+        </div>
+        <h1 class="text-sm sm:text-base font-bold text-[#18181B] tracking-tight truncate">
+          ꒰১Calendar໒꒱
+        </h1>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnOpenGuide" type="button" class="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F4F4F5] text-[#18181B] text-xs font-medium transition active:scale-95 border border-[#E5E7EB]">
+          설명서
+        </button>
+        <button id="btnExportPng" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-semibold transition active:scale-95">
+          배경화면 저장
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 작업 공간 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 flex flex-col lg:flex-row gap-4 sm:gap-5 items-start">
+
+    <!-- 왼쪽: 9:16 배경화면 달력 캔버스 -->
+    <section class="w-full lg:w-[42%] xl:w-[39%] flex flex-col items-center lg:sticky lg:top-[4.5rem]">
+      <div class="panel-card rounded-2xl p-3 sm:p-4 w-full max-w-[390px] flex flex-col items-center">
+        <div class="w-full flex items-center justify-between px-0.5 mb-2.5">
+          <span class="text-[11px] font-medium text-[#52525B] bg-[#F4F4F5] px-2.5 py-1 rounded-md">
+            1080 × 1920 PNG
+          </span>
+          <span id="patchCountBadge" class="text-[11px] font-medium text-[#52525B] bg-[#F4F4F5] px-2.5 py-1 rounded-md">
+            패치 0개
+          </span>
+        </div>
+
+        <div class="relative w-full aspect-[9/16] rounded-xl overflow-hidden border border-[#E5E7EB] bg-white" style="touch-action: pan-y;">
+          <canvas id="mainCanvas" width="1080" height="1920" class="w-full h-full block main-scroll-canvas cursor-grab active:cursor-grabbing"></canvas>
+        </div>
+
+        <p class="mt-2.5 text-[11px] text-[#71717A] text-center">
+          빈 배경은 위아래 스크롤 · 조각 터치 시 이동 · 두 손가락 크기/회전
+        </p>
+      </div>
+    </section>
+
+    <!-- 오른쪽: 탭 기반 편집 도구 패널 -->
+    <section class="w-full lg:w-[58%] xl:w-[61%] flex flex-col gap-3">
+      <!-- 탭 네비게이션 -->
+      <div class="panel-card rounded-xl p-1 grid grid-cols-3 gap-1 sticky top-14 z-20 lg:static">
+        <button type="button" data-tab="fabric" class="tab-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-[#18181B] text-white">
+          천 자르기
+        </button>
+        <button type="button" data-tab="patch" class="tab-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-[#52525B] hover:bg-[#F4F4F5]">
+          패치 편집
+        </button>
+        <button type="button" data-tab="calendar" class="tab-btn py-2 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-[#52525B] hover:bg-[#F4F4F5]">
+          달력 꾸미기
+        </button>
+      </div>
+
+      <!-- 탭 1: 천 자르기 -->
+      <div id="tab-fabric" class="tab-panel panel-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <h2 class="text-sm font-semibold text-[#18181B]">천 패턴 선택 (7종)</h2>
+            <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] text-[#18181B] text-xs font-medium transition active:scale-95">
+              사진 불러오기
+              <input id="photoUploadInput" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+          <div id="patternGrid" class="grid grid-cols-4 sm:grid-cols-7 gap-2"></div>
+        </div>
+
+        <!-- 그리기 / 지우개 / 안내 문구 -->
+        <div class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btnCutModeDraw" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#18181B] text-white border border-[#18181B] transition active:scale-95">
+                그리기
+              </button>
+              <button type="button" id="btnCutModeErase" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-[#18181B] border border-[#E5E7EB] hover:bg-[#F4F4F5] transition active:scale-95">
+                지우개
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] text-[#71717A] mr-0.5">기본 실:</span>
+              <button type="button" data-cut-stitch="#FFFFFF" class="cut-stitch-btn w-5 h-5 rounded-full bg-white border-2 border-[#18181B]" title="화이트"></button>
+              <button type="button" data-cut-stitch="#F7EAD7" class="cut-stitch-btn w-5 h-5 rounded-full bg-[#F7EAD7] border border-[#D4D4D8]" title="크림"></button>
+              <button type="button" data-cut-stitch="#F47296" class="cut-stitch-btn w-5 h-5 rounded-full bg-[#F47296] border border-transparent" title="핑크"></button>
+              <button type="button" data-cut-stitch="#7B5239" class="cut-stitch-btn w-5 h-5 rounded-full bg-[#7B5239] border border-transparent" title="브라운"></button>
+              <button type="button" data-cut-stitch="#18181B" class="cut-stitch-btn w-5 h-5 rounded-full bg-[#18181B] border border-transparent" title="차콜"></button>
+            </div>
+          </div>
+
+          <p class="text-[11px] font-medium text-[#52525B] bg-[#F4F4F5] border border-[#E5E7EB] rounded-lg px-3 py-1.5">
+            손가락을 떼지 말고 한 번에 이어서 그려주세요 (이 칸 밖 여백은 자유롭게 스크롤됩니다)
+          </p>
+
+          <!-- 확대된 자유곡선 자르기 캔버스 -->
+          <div class="relative w-full h-[320px] sm:h-[380px] rounded-xl overflow-hidden border border-[#E5E7EB] bg-[#FAFAFA]">
+            <canvas id="cutterCanvas" width="760" height="460" class="w-full h-full block cutter-draw-canvas cursor-crosshair"></canvas>
+            <div id="cutterHint" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <span class="bg-white/95 text-[#18181B] text-xs font-medium px-4 py-2 rounded-full border border-[#E5E7EB] shadow-sm">
+                천 위에 원하는 모양을 그려주세요
+              </span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-0.5">
+            <button type="button" id="btnClearCut" class="px-4 py-2.5 rounded-lg bg-white hover:bg-[#F4F4F5] text-[#18181B] text-xs sm:text-sm font-medium border border-[#E5E7EB] transition active:scale-95">
+              전체 지우기
+            </button>
+            <button type="button" id="btnCutAndAttach" class="flex-1 py-2.5 px-4 rounded-lg bg-[#18181B] hover:bg-[#27272A] text-white text-xs sm:text-sm font-semibold transition active:scale-95">
+              오려 붙이기
+            </button>
+          </div>
+        </div>
+
+        <!-- 원클릭 기본 모양 버튼 -->
+        <div class="pt-3 border-t border-[#E5E7EB]">
+          <div class="flex items-center justify-between mb-2">
+            <p class="text-xs font-semibold text-[#18181B]">기본 모양 바로 추가</p>
+            <span class="text-[11px] text-[#71717A]">현재 패턴/사진으로 생성</span>
+          </div>
+          <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+            <button type="button" data-shape="star" class="shape-add-btn py-2.5 px-1 rounded-xl bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition active:scale-95 flex flex-col items-center gap-1">
+              <span class="text-base leading-none text-[#18181B]">★</span>
+              <span class="text-[11px] font-medium text-[#18181B]">별</span>
+            </button>
+            <button type="button" data-shape="heart" class="shape-add-btn py-2.5 px-1 rounded-xl bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition active:scale-95 flex flex-col items-center gap-1">
+              <span class="text-base leading-none text-[#18181B]">♥</span>
+              <span class="text-[11px] font-medium text-[#18181B]">하트</span>
+            </button>
+            <button type="button" data-shape="circle" class="shape-add-btn py-2.5 px-1 rounded-xl bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition active:scale-95 flex flex-col items-center gap-1">
+              <span class="text-base leading-none text-[#18181B]">●</span>
+              <span class="text-[11px] font-medium text-[#18181B]">원</span>
+            </button>
+            <button type="button" data-shape="button" class="shape-add-btn py-2.5 px-1 rounded-xl bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition active:scale-95 flex flex-col items-center gap-1">
+              <span class="text-base leading-none text-[#18181B]">◎</span>
+              <span class="text-[11px] font-medium text-[#18181B]">단추</span>
+            </button>
+            <button type="button" data-shape="flower" class="shape-add-btn py-2.5 px-1 rounded-xl bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition active:scale-95 flex flex-col items-center gap-1">
+              <span class="text-base leading-none text-[#18181B]">✿</span>
+              <span class="text-[11px] font-medium text-[#18181B]">꽃</span>
+            </button>
+            <button type="button" data-shape="square" class="shape-add-btn py-2.5 px-1 rounded-xl bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition active:scale-95 flex flex-col items-center gap-1">
+              <span class="text-base leading-none text-[#18181B]">■</span>
+              <span class="text-[11px] font-medium text-[#18181B]">사각형</span>
+            </button>
+            <button type="button" data-shape="ribbon" class="shape-add-btn py-2.5 px-1 rounded-xl bg-white hover:bg-[#F4F4F5] border border-[#E5E7EB] transition active:scale-95 flex flex-col items-center gap-1">
+              <span class="text-base leading-none text-[#18181B]">∞</span>
+              <span class="text-[11px] font-medium text-[#18181B]">리본</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 탭 2: 패치 편집 -->
+      <div id="tab-patch" class="tab-panel hidden panel-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-[#18181B]">선택한 천 조각 편집</h2>
+          <span id="patchListCount" class="text-[11px] font-medium text-[#71717A]">총 0개</span>
+        </div>
+
+        <!-- 추가한 천 조각 미니 썸네일 목록 (항상 표시) -->
+        <div class="bg-[#FAFAFA] rounded-xl p-2.5 border border-[#E5E7EB]">
+          <p class="text-[11px] font-medium text-[#71717A] mb-2">추가한 천 조각 목록 (눌러서 선택)</p>
+          <div id="patchThumbList" class="patch-thumb-list flex gap-2 overflow-x-auto pb-1 min-h-[76px] items-center"></div>
+        </div>
+
+        <div id="noPatchSelected" class="py-8 px-4 rounded-xl bg-[#FAFAFA] border border-[#E5E7EB] text-center flex flex-col items-center gap-1.5">
+          <p class="text-sm font-semibold text-[#18181B]">선택된 천 조각이 없습니다</p>
+          <p class="text-xs text-[#71717A]">
+            위 목록에서 천 조각을 누르거나 [천 자르기] 탭에서 새 조각을 추가해 보세요.
+          </p>
+        </div>
+
+        <div id="patchControls" class="hidden flex flex-col gap-4">
+          <!-- 크기 / 회전 / 쿠션감(볼륨) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-[#FAFAFA] rounded-xl p-3 border border-[#E5E7EB]">
+              <div class="flex justify-between text-xs font-medium text-[#18181B] mb-2">
+                <span>크기</span>
+                <span id="patchScaleVal" class="text-[#52525B] font-semibold">100%</span>
+              </div>
+              <input id="patchScaleInput" type="range" min="0.25" max="2.6" step="0.02" value="1" class="w-full" />
+            </div>
+            <div class="bg-[#FAFAFA] rounded-xl p-3 border border-[#E5E7EB]">
+              <div class="flex justify-between text-xs font-medium text-[#18181B] mb-2">
+                <span>회전</span>
+                <span id="patchRotVal" class="text-[#52525B] font-semibold">0°</span>
+              </div>
+              <input id="patchRotInput" type="range" min="-180" max="180" step="1" value="0" class="w-full" />
+            </div>
+            <div class="bg-[#FAFAFA] rounded-xl p-3 border border-[#E5E7EB]">
+              <div class="flex justify-between text-xs font-medium text-[#18181B] mb-2">
+                <span>쿠션감 (볼륨)</span>
+                <span id="patchPuffVal" class="text-[#52525B] font-semibold">75%</span>
+              </div>
+              <input id="patchPuffInput" type="range" min="0" max="100" step="5" value="75" class="w-full" />
+            </div>
+          </div>
+
+          <!-- 스티치 스타일 -->
+          <div class="bg-white rounded-xl p-3.5 border border-[#E5E7EB] flex flex-col gap-2">
+            <span class="text-xs font-semibold text-[#18181B]">스티치 / 테두리 스타일</span>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button type="button" data-stitch-style="running" class="stitch-style-btn py-2 px-2 rounded-lg border text-xs font-medium transition">러닝 (홈질)</button>
+              <button type="button" data-stitch-style="blanket" class="stitch-style-btn py-2 px-2 rounded-lg border text-xs font-medium transition">블랭킷 (입체)</button>
+              <button type="button" data-stitch-style="zigzag" class="stitch-style-btn py-2 px-2 rounded-lg border text-xs font-medium transition">지그재그</button>
+              <button type="button" data-stitch-style="pinking" class="stitch-style-btn py-2 px-2 rounded-lg border text-xs font-medium transition">핑킹 가위</button>
+              <button type="button" data-stitch-style="none" class="stitch-style-btn py-2 px-2 rounded-lg border text-xs font-medium transition">없음</button>
+            </div>
+          </div>
+
+          <!-- 실 색상 & 단추 장식 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white rounded-xl p-3.5 border border-[#E5E7EB] flex flex-col gap-2.5">
+              <span class="text-xs font-semibold text-[#18181B]">실 색상</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-patch-stitch="#FFFFFF" class="patch-stitch-btn w-6 h-6 rounded-full bg-white border border-[#D4D4D8]"></button>
+                <button type="button" data-patch-stitch="#F7EAD7" class="patch-stitch-btn w-6 h-6 rounded-full bg-[#F7EAD7] border border-[#D4D4D8]"></button>
+                <button type="button" data-patch-stitch="#F47296" class="patch-stitch-btn w-6 h-6 rounded-full bg-[#F47296]"></button>
+                <button type="button" data-patch-stitch="#8D6246" class="patch-stitch-btn w-6 h-6 rounded-full bg-[#8D6246]"></button>
+                <button type="button" data-patch-stitch="#5A88B5" class="patch-stitch-btn w-6 h-6 rounded-full bg-[#5A88B5]"></button>
+                <button type="button" data-patch-stitch="#18181B" class="patch-stitch-btn w-6 h-6 rounded-full bg-[#18181B]"></button>
+                <input id="patchStitchColorPicker" type="color" value="#FFFFFF" class="w-6 h-6 rounded-full border-0 cursor-pointer bg-transparent" title="실 색상 직접 선택" />
+              </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-3.5 border border-[#E5E7EB] flex flex-col gap-2.5">
+              <span class="text-xs font-semibold text-[#18181B]">단추 장식</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-holes="0" class="holes-btn flex-1 py-1.5 rounded-lg border text-xs font-medium transition">없음</button>
+                <button type="button" data-holes="2" class="holes-btn flex-1 py-1.5 rounded-lg border text-xs font-medium transition">2홀 단추</button>
+                <button type="button" data-holes="4" class="holes-btn flex-1 py-1.5 rounded-lg border text-xs font-medium transition">4홀 단추</button>
+              </div>
+              <div id="buttonSizeWrap" class="hidden pt-2 border-t border-[#E5E7EB]">
+                <div class="flex justify-between text-[11px] font-medium text-[#18181B] mb-1">
+                  <span>단추 크기 조절</span>
+                  <span id="buttonScaleVal" class="text-[#52525B] font-semibold">100%</span>
+                </div>
+                <input id="buttonScaleInput" type="range" min="0.4" max="2.2" step="0.05" value="1" class="w-full" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 순서 / 복제 / 삭제 -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <button type="button" id="btnBringFront" class="py-2 px-2 rounded-lg bg-white hover:bg-[#F4F4F5] text-[#18181B] text-xs font-medium border border-[#E5E7EB] transition active:scale-95">
+              맨 앞으로
+            </button>
+            <button type="button" id="btnSendBack" class="py-2 px-2 rounded-lg bg-white hover:bg-[#F4F4F5] text-[#18181B] text-xs font-medium border border-[#E5E7EB] transition active:scale-95">
+              맨 뒤로
+            </button>
+            <button type="button" id="btnDuplicatePatch" class="py-2 px-2 rounded-lg bg-white hover:bg-[#F4F4F5] text-[#18181B] text-xs font-medium border border-[#E5E7EB] transition active:scale-95">
+              복제
+            </button>
+            <button type="button" id="btnDeletePatch" class="py-2 px-2 rounded-lg bg-white hover:bg-[#FEF2F2] text-[#DC2626] text-xs font-medium border border-[#FECACA] transition active:scale-95">
+              삭제
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 탭 3: 달력 꾸미기 -->
+      <div id="tab-calendar" class="tab-panel hidden panel-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+        <h2 class="text-sm font-semibold text-[#18181B]">달력 꾸미기</h2>
+
+        <!-- 한 달 / 연도 모드 -->
+        <div class="bg-[#F4F4F5] rounded-xl p-1 grid grid-cols-2 gap-1">
+          <button type="button" data-mode="single" class="mode-btn py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition bg-[#18181B] text-white">
+            한 달 달력
+          </button>
+          <button type="button" data-mode="annual" class="mode-btn py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition text-[#52525B] hover:bg-white/60">
+            연도 달력 (1~12월)
+          </button>
+        </div>
+
+        <!-- 달력 위치 조절 -->
+        <div class="bg-[#FAFAFA] rounded-xl p-3.5 border border-[#E5E7EB] flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-[#18181B]">달력 위치 조절</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-cal-pos="top" class="cal-pos-btn px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#E5E7EB] bg-white hover:bg-[#F4F4F5] text-[#18181B] transition">상단</button>
+              <button type="button" data-cal-pos="center" class="cal-pos-btn px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#E5E7EB] bg-white hover:bg-[#F4F4F5] text-[#18181B] transition">중앙</button>
+              <button type="button" data-cal-pos="bottom" class="cal-pos-btn px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#E5E7EB] bg-white hover:bg-[#F4F4F5] text-[#18181B] transition">하단</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white rounded-lg p-2.5 border border-[#E5E7EB]">
+              <div class="flex justify-between text-[11px] font-medium text-[#18181B] mb-1.5">
+                <span>상하 위치 (Y)</span>
+                <span id="calYVal" class="text-[#52525B] font-semibold">1060</span>
+              </div>
+              <input id="calYInput" type="range" min="160" max="1480" step="10" value="1060" class="w-full" />
+            </div>
+            <div class="bg-white rounded-lg p-2.5 border border-[#E5E7EB]">
+              <div class="flex justify-between text-[11px] font-medium text-[#18181B] mb-1.5">
+                <span>좌우 위치 (X)</span>
+                <span id="calXVal" class="text-[#52525B] font-semibold">0px</span>
+              </div>
+              <input id="calXInput" type="range" min="-200" max="200" step="5" value="0" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 연도 / 월 / 제목 -->
+        <div class="bg-white rounded-xl p-3.5 border border-[#E5E7EB] flex flex-col gap-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
+            <div>
+              <label class="block text-[11px] font-medium text-[#71717A] mb-1">연도</label>
+              <input id="calYear" type="number" min="2020" max="2035" value="2026" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E5E7EB] text-sm font-semibold text-[#18181B] focus:outline-none focus:border-[#18181B]" />
+            </div>
+            <div id="monthSelectorWrap">
+              <label class="block text-[11px] font-medium text-[#71717A] mb-1">월</label>
+              <select id="calMonth" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E5E7EB] text-sm font-semibold text-[#18181B] focus:outline-none focus:border-[#18181B]"></select>
+            </div>
+            <div class="col-span-2 flex items-center pb-2">
+              <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input id="showTitleToggle" type="checkbox" checked class="w-4 h-4 rounded" />
+                <span class="text-xs font-medium text-[#18181B]">달력 제목 표시</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="titleInputWrap">
+            <label class="block text-[11px] font-medium text-[#71717A] mb-1">달력 제목</label>
+            <input id="calTitle" type="text" value="2026 December" placeholder="제목을 입력하세요" class="w-full px-3 py-2 rounded-lg bg-white border border-[#E5E7EB] text-sm font-medium text-[#18181B] focus:outline-none focus:border-[#18181B]" />
+          </div>
+        </div>
+
+        <!-- 연도 달력 간격 조절 -->
+        <div id="annualControls" class="hidden bg-[#FAFAFA] rounded-xl p-3.5 border border-[#E5E7EB] flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#18181B]">달 간격 조절</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-cols="3" class="cols-btn px-2.5 py-1 rounded-md text-[11px] font-semibold border bg-[#18181B] text-white border-[#18181B]">3열 × 4행</button>
+              <button type="button" data-cols="4" class="cols-btn px-2.5 py-1 rounded-md text-[11px] font-semibold border bg-white text-[#18181B] border-[#E5E7EB]">4열 × 3행</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white rounded-lg p-2.5 border border-[#E5E7EB]">
+              <div class="flex justify-between text-[11px] font-medium text-[#18181B] mb-1.5">
+                <span>좌우 달 간격</span>
+                <span id="gapXVal" class="text-[#52525B] font-semibold">28px</span>
+              </div>
+              <input id="annualGapX" type="range" min="8" max="72" step="2" value="28" class="w-full" />
+            </div>
+            <div class="bg-white rounded-lg p-2.5 border border-[#E5E7EB]">
+              <div class="flex justify-between text-[11px] font-medium text-[#18181B] mb-1.5">
+                <span>상하 달 간격</span>
+                <span id="gapYVal" class="text-[#52525B] font-semibold">34px</span>
+              </div>
+              <input id="annualGapY" type="range" min="8" max="90" step="2" value="34" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 글씨체 -->
+        <div class="bg-white rounded-xl p-3.5 border border-[#E5E7EB]">
+          <label class="block text-xs font-semibold text-[#18181B] mb-2">글씨체</label>
+          <div id="fontGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- 통합 배경색 & 질감 -->
+        <div class="bg-white rounded-xl p-3.5 border border-[#E5E7EB] flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-[#18181B]">배경색 (전체 통합)</span>
+            <div class="flex items-center gap-2.5">
+              <label class="flex items-center gap-1.5 cursor-pointer text-[11px] font-medium text-[#52525B]">
+                <input id="linenToggle" type="checkbox" checked class="w-4 h-4 rounded" />
+                <span>천 결 질감</span>
+              </label>
+              <input id="bgColorPicker" type="color" value="#FFFFFF" class="w-6 h-6 rounded-full cursor-pointer border border-[#E5E7EB] bg-transparent" />
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-bg="#FFFFFF" class="bg-preset-btn px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#E5E7EB] bg-[#FFFFFF] text-[#18181B]">화이트</button>
+            <button type="button" data-bg="#FAFAFA" class="bg-preset-btn px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#E5E7EB] bg-[#FAFAFA] text-[#18181B]">오프화이트</button>
+            <button type="button" data-bg="#FFFBF5" class="bg-preset-btn px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#E5E7EB] bg-[#FFFBF5] text-[#18181B]">아이보리</button>
+            <button type="button" data-bg="#F4F4F5" class="bg-preset-btn px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#E5E7EB] bg-[#F4F4F5] text-[#18181B]">라이트그레이</button>
+            <button type="button" data-bg="#FFF5F7" class="bg-preset-btn px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#E5E7EB] bg-[#FFF5F7] text-[#18181B]">소프트핑크</button>
+            <button type="button" data-bg="#F3F7FB" class="bg-preset-btn px-2.5 py-1 rounded-md text-[11px] font-medium border border-[#E5E7EB] bg-[#F3F7FB] text-[#18181B]">소프트블루</button>
+          </div>
+        </div>
+
+        <!-- 요일별 색상 -->
+        <div class="bg-white rounded-xl p-3.5 border border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+          <span class="text-xs font-semibold text-[#18181B]">요일별 글자 색</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5 text-xs text-[#52525B] font-medium cursor-pointer">
+              <span>일요일</span>
+              <input id="sunColor" type="color" value="#DC2626" class="w-6 h-6 rounded-full cursor-pointer border border-[#E5E7EB] bg-transparent" />
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-[#52525B] font-medium cursor-pointer">
+              <span>일반</span>
+              <input id="numColor" type="color" value="#18181B" class="w-6 h-6 rounded-full cursor-pointer border border-[#E5E7EB] bg-transparent" />
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-[#52525B] font-medium cursor-pointer">
+              <span>토요일</span>
+              <input id="satColor" type="color" value="#2563EB" class="w-6 h-6 rounded-full cursor-pointer border border-[#E5E7EB] bg-transparent" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 테두리 & 그림자 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-white rounded-xl p-3.5 border border-[#E5E7EB] flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[#18181B]">테두리</span>
+              <div class="flex items-center gap-2">
+                <span id="strokeWidthVal" class="text-xs font-semibold text-[#52525B]">0px</span>
+                <input id="numStrokeColor" type="color" value="#FFFFFF" class="w-5 h-5 rounded-full cursor-pointer border border-[#E5E7EB] bg-transparent" />
+              </div>
+            </div>
+            <input id="numStrokeWidth" type="range" min="0" max="10" step="0.5" value="0" class="w-full" />
+          </div>
+
+          <div class="bg-white rounded-xl p-3.5 border border-[#E5E7EB] flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input id="shadowToggle" type="checkbox" class="w-4 h-4 rounded" />
+                <span class="text-xs font-semibold text-[#18181B]">그림자</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <span id="shadowBlurVal" class="text-xs font-semibold text-[#52525B]">4px</span>
+                <input id="shadowColor" type="color" value="#D4D4D8" class="w-5 h-5 rounded-full cursor-pointer border border-[#E5E7EB] bg-transparent" />
+              </div>
+            </div>
+            <input id="shadowBlur" type="range" min="0" max="20" step="1" value="4" class="w-full" />
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 설명서 모달 -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="panel-card rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 relative">
+      <button type="button" id="btnCloseGuide" class="absolute top-4 right-4 w-8 h-8 rounded-lg hover:bg-[#F4F4F5] text-[#52525B] font-medium flex items-center justify-center">✕</button>
+      <h2 class="text-base font-bold text-[#18181B] mb-4">꒰১Calendar໒꒱ 간단 사용법</h2>
+      <div class="flex flex-col gap-2.5 text-xs sm:text-sm text-[#3F3F46] leading-relaxed">
+        <div class="bg-[#FAFAFA] rounded-xl p-3 border border-[#E5E7EB]">
+          <p class="font-semibold text-[#18181B] mb-0.5">1. 천 오리기</p>
+          <p>패턴 선택 또는 사진 불러오기 후, <b>한 번에 이어서</b> 모양을 그리거나 아래 기본 모양(별·하트·단추 등) 버튼으로 추가하세요.</p>
+        </div>
+        <div class="bg-[#FAFAFA] rounded-xl p-3 border border-[#E5E7EB]">
+          <p class="font-semibold text-[#18181B] mb-0.5">2. 꾸미기 &amp; 배치</p>
+          <p><b>패치 편집</b> 탭 상단 썸네일에서 천을 선택하면 맨 앞으로 올라옵니다. 두 손가락으로 크기·회전을 조절하고 바느질·쿠션감·단추 크기를 바꿔보세요.</p>
+        </div>
+        <div class="bg-[#FAFAFA] rounded-xl p-3 border border-[#E5E7EB]">
+          <p class="font-semibold text-[#18181B] mb-0.5">3. 달력 설정</p>
+          <p><b>달력 꾸미기</b> 탭에서 한 달/연도(1~12월) 전환, 제목 ON/OFF, 배경색, 요일별 숫자 색, 상하·좌우 위치를 맞출 수 있습니다.</p>
+        </div>
+        <div class="bg-white rounded-xl p-3 border border-[#E5E7EB]">
+          <p class="font-semibold text-[#18181B] mb-0.5">4. 배경화면 저장</p>
+          <p>배경화면 저장 버튼 클릭 → 1080×1920 이미지로 저장됩니다.<br /><span class="text-xs text-[#52525B]">(아이폰: 파일 앱 → 다운로드 → 공유 → 이미지 저장 / 갤럭시·PC: 다운로드 폴더)</span></p>
+        </div>
+      </div>
+      <button type="button" id="btnConfirmGuide" class="mt-5 w-full py-2.5 rounded-lg bg-[#18181B] hover:bg-[#27272A] text-white text-sm font-semibold transition active:scale-95">
+        닫기
+      </button>
+    </div>
+  </div>
+
+  <!-- 저장 완료 안내 모달 -->
+  <div id="saveModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="panel-card rounded-2xl max-w-md w-full p-6 relative">
+      <button type="button" id="btnCloseSaveModal" class="absolute top-4 right-4 w-8 h-8 rounded-lg hover:bg-[#F4F4F5] text-[#52525B] font-medium flex items-center justify-center">✕</button>
+      <h3 class="text-base font-bold text-[#18181B] mb-2">배경화면 저장이 시작되었습니다</h3>
+      <p id="savedFileName" class="text-xs font-medium text-[#18181B] bg-[#F4F4F5] border border-[#E5E7EB] rounded-lg px-3 py-2 mb-3 break-all"></p>
+      <div class="bg-[#FAFAFA] rounded-xl p-3.5 border border-[#E5E7EB] text-xs text-[#52525B] leading-relaxed space-y-2">
+        <p><b class="text-[#18181B]">• iPhone (Safari):</b> 다운로드 아이콘(↓) → 이미지 탭 → 공유 버튼 → <b>'이미지 저장'</b>을 누르면 사진 앱에 저장됩니다. (기본 위치: 파일 앱 → 다운로드)</p>
+        <p><b class="text-[#18181B]">• Android / PC:</b> 브라우저의 <b>다운로드(Download) 폴더</b>에 자동 저장됩니다.</p>
+      </div>
+      <button type="button" id="btnOkSaveModal" class="mt-4 w-full py-2.5 rounded-lg bg-[#18181B] hover:bg-[#27272A] text-white text-sm font-semibold transition active:scale-95">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#18181B] text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var FONTS = [
+        { id: '"Noto Sans KR", sans-serif', label: '노토고딕', sample: 'Clean' },
+        { id: '"Gowun Batang", serif', label: '고운바탕', sample: '2026' },
+        { id: '"Noto Serif KR", serif', label: '노토명조', sample: 'Vintage' },
+        { id: '"Gaegu", cursive', label: 'Gaegu', sample: '12월' },
+        { id: '"Nanum Pen Script", cursive', label: '나눔손글씨', sample: 'Lovely' },
+        { id: '"Jua", sans-serif', label: 'Jua', sample: '포근함' }
+      ];
+
+      var PATTERNS = [
+        { id: 'pink_gingham', name: '핑크 깅엄' },
+        { id: 'blue_gingham', name: '블루 깅엄' },
+        { id: 'yellow_gingham', name: '옐로우 깅엄' },
+        { id: 'floral', name: '잔꽃 플로럴' },
+        { id: 'polka_dot', name: '도트' },
+        { id: 'stripe', name: '스트라이프' },
+        { id: 'check', name: '체크' }
+      ];
+
+      var state = {
+        mode: 'single',
+        year: 2026,
+        month: 12,
+        calOffsetY: 1060,
+        calOffsetX: 0,
+        showTitle: true,
+        title: '2026 December',
+        font: '"Noto Sans KR", sans-serif',
+        bgColor: '#FFFFFF',
+        linenOverlay: true,
+        annualCols: 3,
+        annualGapX: 28,
+        annualGapY: 34,
+        sunColor: '#DC2626',
+        numColor: '#18181B',
+        satColor: '#2563EB',
+        numStrokeWidth: 0,
+        numStrokeColor: '#FFFFFF',
+        shadowEnabled: false,
+        shadowBlur: 4,
+        shadowColor: '#D4D4D8',
+        patches: []
+      };
+
+      var selectedPatchId = null;
+      var currentPatternId = 'pink_gingham';
+      var currentCutStitchColor = '#FFFFFF';
+      var cutToolMode = 'draw';
+      var uploadedPhotoImg = null;
+      var uploadedPhotoDataUrl = null;
+      var patternCache = {};
+      var photoImgCache = new Map();
+
+      var mainCanvas = document.getElementById('mainCanvas');
+      var mainCtx = mainCanvas.getContext('2d');
+      var cutterCanvas = document.getElementById('cutterCanvas');
+      var cutterCtx = cutterCanvas.getContext('2d');
+
+      var cutPoints = [];
+      var isDrawingCut = false;
+
+      var isDraggingPatch = false;
+      var dragOffsetX = 0;
+      var dragOffsetY = 0;
+      var isPinching = false;
+      var pinchStartDist = 1;
+      var pinchStartAngle = 0;
+      var pinchStartScale = 1;
+      var pinchStartRot = 0;
+
+      var toastTimer = null;
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden', 'toast-anim');
+        void el.offsetWidth;
+        el.classList.add('toast-anim');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.add('hidden');
+        }, 2200);
+      }
+
+      function applyFabricWeave(ctx, w, h, alpha) {
+        var a = alpha || 0.045;
+        ctx.save();
+        ctx.fillStyle = 'rgba(90, 62, 44, ' + a + ')';
+        for (var x = 0; x < w; x += 4) ctx.fillRect(x, 0, 1, h);
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + (a * 1.4) + ')';
+        for (var y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+        ctx.restore();
+      }
+
+      function generatePatternCanvas(patternId, w, h) {
+        var cw = w || 760;
+        var ch = h || 460;
+        var c = document.createElement('canvas');
+        c.width = cw;
+        c.height = ch;
+        var ctx = c.getContext('2d');
+        var s, x, y, step, ox, oy, a, ang;
+
+        if (patternId === 'pink_gingham') {
+          ctx.fillStyle = '#FFF5F7';
+          ctx.fillRect(0, 0, cw, ch);
+          s = 34;
+          ctx.fillStyle = 'rgba(247, 148, 178, 0.45)';
+          for (x = 0; x < cw; x += s * 2) ctx.fillRect(x, 0, s, ch);
+          for (y = 0; y < ch; y += s * 2) ctx.fillRect(0, y, cw, s);
+        } else if (patternId === 'blue_gingham') {
+          ctx.fillStyle = '#F3F8FC';
+          ctx.fillRect(0, 0, cw, ch);
+          s = 34;
+          ctx.fillStyle = 'rgba(128, 174, 214, 0.46)';
+          for (x = 0; x < cw; x += s * 2) ctx.fillRect(x, 0, s, ch);
+          for (y = 0; y < ch; y += s * 2) ctx.fillRect(0, y, cw, s);
+        } else if (patternId === 'yellow_gingham') {
+          ctx.fillStyle = '#FFFDF2';
+          ctx.fillRect(0, 0, cw, ch);
+          s = 34;
+          ctx.fillStyle = 'rgba(248, 210, 108, 0.48)';
+          for (x = 0; x < cw; x += s * 2) ctx.fillRect(x, 0, s, ch);
+          for (y = 0; y < ch; y += s * 2) ctx.fillRect(0, y, cw, s);
+        } else if (patternId === 'floral') {
+          ctx.fillStyle = '#FBF6EE';
+          ctx.fillRect(0, 0, cw, ch);
+          step = 72;
+          for (y = 24; y < ch + step; y += step) {
+            for (x = 24; x < cw + step; x += step) {
+              ox = ((Math.floor(y / step) % 2) * 32) + Math.sin(x) * 4;
+              oy = Math.cos(y) * 4;
+              ctx.fillStyle = '#92B28B';
+              ctx.beginPath(); ctx.ellipse(x + ox + 10, y + oy + 7, 7.5, 3.5, 0.5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.ellipse(x + ox - 10, y + oy + 7, 7.5, 3.5, -0.5, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#EC9AB0';
+              for (a = 0; a < 5; a++) {
+                ang = (a * Math.PI * 2) / 5;
+                ctx.beginPath(); ctx.arc(x + ox + Math.cos(ang) * 7, y + oy + Math.sin(ang) * 7, 5.5, 0, Math.PI * 2); ctx.fill();
+              }
+              ctx.fillStyle = '#F5D16D';
+              ctx.beginPath(); ctx.arc(x + ox, y + oy, 3.5, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        } else if (patternId === 'polka_dot') {
+          ctx.fillStyle = '#FCF9F4';
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.fillStyle = '#334155';
+          step = 38;
+          for (y = 0; y < ch + step; y += step) {
+            for (x = 0; x < cw + step; x += step) {
+              ox = (Math.floor(y / step) % 2) * (step / 2);
+              ctx.beginPath(); ctx.arc(x + ox, y, 5.5, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        } else if (patternId === 'stripe') {
+          ctx.fillStyle = '#F4F8FC';
+          ctx.fillRect(0, 0, cw, ch);
+          for (x = 0; x < cw; x += 34) {
+            ctx.fillStyle = '#89B0D6';
+            ctx.fillRect(x, 0, 14, ch);
+            ctx.fillStyle = 'rgba(137, 176, 214, 0.42)';
+            ctx.fillRect(x + 21, 0, 3, ch);
+          }
+        } else {
+          // check
+          ctx.fillStyle = '#F5EFE7';
+          ctx.fillRect(0, 0, cw, ch);
+          s = 40;
+          ctx.fillStyle = 'rgba(164, 122, 86, 0.34)';
+          for (x = 0; x < cw; x += s * 2) ctx.fillRect(x, 0, s, ch);
+          for (y = 0; y < ch; y += s * 2) ctx.fillRect(0, y, cw, s);
+          ctx.strokeStyle = 'rgba(110, 74, 48, 0.32)';
+          ctx.lineWidth = 2;
+          for (x = s; x < cw; x += s * 2) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
+          }
+          for (y = s; y < ch; y += s * 2) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
+          }
+        }
+
+        applyFabricWeave(ctx, cw, ch, 0.055);
+        return c;
+      }
+
+      function renderPatternGrid() {
+        var grid = document.getElementById('patternGrid');
+        grid.innerHTML = '';
+        PATTERNS.forEach(function (p) {
+          var thumbC = generatePatternCanvas(p.id, 120, 90);
+          if (!patternCache[p.id]) patternCache[p.id] = generatePatternCanvas(p.id, 760, 460);
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          var active = (currentPatternId === p.id && !uploadedPhotoImg);
+          btn.className = 'flex flex-col items-center gap-1 p-1 rounded-xl border transition ' +
+            (active ? 'border-[#18181B] bg-[#F4F4F5]' : 'border-[#E5E7EB] bg-white hover:border-[#A1A1AA]');
+          var thumb = document.createElement('canvas');
+          thumb.width = 120;
+          thumb.height = 90;
+          thumb.className = 'w-full aspect-[4/3] rounded-lg';
+          thumb.getContext('2d').drawImage(thumbC, 0, 0);
+          var label = document.createElement('span');
+          label.className = 'text-[9.5px] font-medium text-[#18181B] leading-tight';
+          label.textContent = p.name;
+          btn.appendChild(thumb);
+          btn.appendChild(label);
+          btn.addEventListener('click', function () {
+            currentPatternId = p.id;
+            uploadedPhotoImg = null;
+            uploadedPhotoDataUrl = null;
+            renderPatternGrid();
+            renderCutterCanvas();
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function getCanvasPoint(canvas, e) {
+        var rect = canvas.getBoundingClientRect();
+        var clientX = e.touches && e.touches.length > 0 ? e.touches[0].clientX : e.clientX;
+        var clientY = e.touches && e.touches.length > 0 ? e.touches[0].clientY : e.clientY;
+        return {
+          x: ((clientX - rect.left) / rect.width) * canvas.width,
+          y: ((clientY - rect.top) / rect.height) * canvas.height
+        };
+      }
+
+      function renderCutterCanvas() {
+        var w = cutterCanvas.width;
+        var h = cutterCanvas.height;
+        cutterCtx.clearRect(0, 0, w, h);
+
+        if (uploadedPhotoImg) {
+          var ir = uploadedPhotoImg.width / uploadedPhotoImg.height;
+          var cr = w / h;
+          var dw = w, dh = h, dx = 0, dy = 0;
+          if (ir > cr) { dw = h * ir; dx = (w - dw) / 2; }
+          else { dh = w / ir; dy = (h - dh) / 2; }
+          cutterCtx.drawImage(uploadedPhotoImg, dx, dy, dw, dh);
+          applyFabricWeave(cutterCtx, w, h, 0.04);
+        } else {
+          var pat = patternCache[currentPatternId] || generatePatternCanvas(currentPatternId, w, h);
+          cutterCtx.drawImage(pat, 0, 0, w, h);
+        }
+
+        if (cutPoints.length > 1) {
+          cutterCtx.save();
+          cutterCtx.beginPath();
+          cutterCtx.moveTo(cutPoints[0].x, cutPoints[0].y);
+          for (var i = 1; i < cutPoints.length; i++) cutterCtx.lineTo(cutPoints[i].x, cutPoints[i].y);
+          if (!isDrawingCut && cutPoints.length > 2) {
+            cutterCtx.closePath();
+            cutterCtx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+            cutterCtx.fill();
+          }
+          cutterCtx.lineWidth = 2.5;
+          cutterCtx.strokeStyle = currentCutStitchColor;
+          cutterCtx.setLineDash([7, 5]);
+          cutterCtx.lineCap = 'round';
+          cutterCtx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+          cutterCtx.shadowBlur = 3;
+          cutterCtx.stroke();
+          cutterCtx.restore();
+        }
+      }
+
+      function eraseCutPointsNear(pt) {
+        if (!cutPoints.length) return;
+        cutPoints = cutPoints.filter(function (p) {
+          return Math.hypot(p.x - pt.x, p.y - pt.y) > 24;
+        });
+        if (cutPoints.length === 0) document.getElementById('cutterHint').classList.remove('hidden');
+        renderCutterCanvas();
+      }
+
+      function startCutDraw(e) {
+        e.preventDefault();
+        var pt = getCanvasPoint(cutterCanvas, e);
+        isDrawingCut = true;
+        if (cutToolMode === 'erase') { eraseCutPointsNear(pt); return; }
+        cutPoints = [pt];
+        document.getElementById('cutterHint').classList.add('hidden');
+        renderCutterCanvas();
+      }
+      function moveCutDraw(e) {
+        if (!isDrawingCut) return;
+        e.preventDefault();
+        var pt = getCanvasPoint(cutterCanvas, e);
+        if (cutToolMode === 'erase') { eraseCutPointsNear(pt); return; }
+        var last = cutPoints[cutPoints.length - 1];
+        if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) > 4) {
+          cutPoints.push(pt);
+          renderCutterCanvas();
+        }
+      }
+      function endCutDraw() {
+        if (!isDrawingCut) return;
+        isDrawingCut = false;
+        renderCutterCanvas();
+      }
+
+      cutterCanvas.addEventListener('mousedown', startCutDraw);
+      cutterCanvas.addEventListener('mousemove', moveCutDraw);
+      window.addEventListener('mouseup', endCutDraw);
+      cutterCanvas.addEventListener('touchstart', startCutDraw, { passive: false });
+      cutterCanvas.addEventListener('touchmove', moveCutDraw, { passive: false });
+      cutterCanvas.addEventListener('touchend', endCutDraw);
+
+      function resampleClosedPolygon(pts, step) {
+        var out = [];
+        var n = pts.length;
+        if (n < 3) return pts;
+        for (var i = 0; i < n; i++) {
+          var a = pts[i];
+          var b = pts[(i + 1) % n];
+          var d = Math.hypot(b.x - a.x, b.y - a.y);
+          var segs = Math.max(1, Math.round(d / step));
+          for (var s = 0; s < segs; s++) {
+            var t = s / segs;
+            out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+          }
+        }
+        return out;
+      }
+
+      function buildPinkingPolygon(pts, toothStep, toothDepth) {
+        var resampled = resampleClosedPolygon(pts, toothStep);
+        var n = resampled.length;
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var prev = resampled[(i - 1 + n) % n];
+          var curr = resampled[i];
+          var next = resampled[(i + 1) % n];
+          var dx = next.x - prev.x;
+          var dy = next.y - prev.y;
+          var len = Math.hypot(dx, dy) || 1;
+          var nx = dy / len;
+          var ny = -dx / len;
+          var disp = (i % 2 === 0) ? toothDepth : -toothDepth * 0.45;
+          out.push({ x: curr.x + nx * disp, y: curr.y + ny * disp });
+        }
+        return out;
+      }
+
+      function tracePolygon(ctx, pts) {
+        if (!pts || pts.length < 3) return;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+      }
+
+      function addPatchFromRawPoints(rawPts, opts) {
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        rawPts.forEach(function (p) {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        });
+        var cx = (minX + maxX) / 2;
+        var cy = (minY + maxY) / 2;
+        var basePoints = rawPts.map(function (p) {
+          return { x: p.x - cx, y: p.y - cy };
+        });
+
+        var patch = {
+          id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          shapeType: opts.shapeType || 'freehand',
+          patternId: currentPatternId,
+          photoDataUrl: uploadedPhotoDataUrl || null,
+          basePoints: basePoints,
+          x: mainCanvas.width / 2 + (Math.random() * 160 - 80),
+          y: state.mode === 'annual' ? 300 + (Math.random() * 90 - 45) : 500 + (Math.random() * 140 - 70),
+          scale: state.mode === 'annual' ? 0.76 : 1.0,
+          rotation: Math.round(Math.random() * 14 - 7),
+          puff: 75,
+          stitchStyle: opts.stitchStyle || 'blanket',
+          stitchColor: currentCutStitchColor,
+          holes: opts.holes || 0,
+          buttonScale: opts.buttonScale || 1.0,
+          w: Math.max(60, maxX - minX),
+          h: Math.max(60, maxY - minY)
+        };
+
+        if (patch.photoDataUrl) {
+          var img = new Image();
+          img.onload = function () {
+            photoImgCache.set(patch.id, img);
+            renderMainCanvas(false);
+            renderPatchThumbStrip();
+          };
+          img.src = patch.photoDataUrl;
+        }
+
+        state.patches.push(patch);
+        selectedPatchId = patch.id;
+        syncPatchControls();
+        renderMainCanvas(false);
+        showToast(opts.toast || '패치가 추가되었습니다.');
+      }
+
+      function addPresetShape(shape) {
+        var pts = [];
+        var r = 112;
+        var i, ang, rad, t, hx, hy;
+        if (shape === 'star') {
+          for (i = 0; i < 10; i++) {
+            ang = (i * Math.PI) / 5 - Math.PI / 2;
+            rad = (i % 2 === 0) ? r * 1.12 : r * 0.52;
+            pts.push({ x: Math.cos(ang) * rad, y: Math.sin(ang) * rad });
+          }
+          addPatchFromRawPoints(pts, { shapeType: 'star', stitchStyle: 'blanket', toast: '별 패치가 추가되었습니다.' });
+        } else if (shape === 'heart') {
+          for (i = 0; i < 56; i++) {
+            t = (i / 56) * Math.PI * 2;
+            hx = 16 * Math.pow(Math.sin(t), 3);
+            hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+            pts.push({ x: hx * 7.1, y: hy * 7.1 });
+          }
+          addPatchFromRawPoints(pts, { shapeType: 'heart', stitchStyle: 'blanket', toast: '하트 패치가 추가되었습니다.' });
+        } else if (shape === 'circle' || shape === 'button') {
+          for (i = 0; i < 48; i++) {
+            ang = (i / 48) * Math.PI * 2;
+            pts.push({ x: Math.cos(ang) * r, y: Math.sin(ang) * r });
+          }
+          addPatchFromRawPoints(pts, {
+            shapeType: shape === 'button' ? 'button' : 'circle',
+            stitchStyle: shape === 'button' ? 'none' : 'pinking',
+            holes: shape === 'button' ? 4 : 0,
+            buttonScale: 1.0,
+            toast: shape === 'button' ? '단추 패치가 추가되었습니다.' : '원형 패치가 추가되었습니다.'
+          });
+        } else if (shape === 'flower') {
+          for (i = 0; i < 64; i++) {
+            ang = (i / 64) * Math.PI * 2;
+            rad = r * (0.8 + 0.28 * Math.cos(5 * ang));
+            pts.push({ x: Math.cos(ang) * rad, y: Math.sin(ang) * rad });
+          }
+          addPatchFromRawPoints(pts, { shapeType: 'flower', stitchStyle: 'blanket', holes: 2, buttonScale: 0.9, toast: '꽃 패치가 추가되었습니다.' });
+        } else if (shape === 'square') {
+          pts.push({ x: -104, y: -104 }, { x: 104, y: -104 }, { x: 104, y: 104 }, { x: -104, y: 104 });
+          addPatchFromRawPoints(pts, { shapeType: 'square', stitchStyle: 'pinking', toast: '사각형 패치가 추가되었습니다.' });
+        } else if (shape === 'ribbon') {
+          pts.push(
+            { x: -118, y: -60 }, { x: -24, y: -20 }, { x: 0, y: -26 },
+            { x: 24, y: -20 }, { x: 118, y: -60 }, { x: 106, y: 0 },
+            { x: 118, y: 60 }, { x: 24, y: 20 }, { x: 0, y: 26 },
+            { x: -24, y: 20 }, { x: -118, y: 60 }, { x: -106, y: 0 }
+          );
+          addPatchFromRawPoints(pts, { shapeType: 'ribbon', stitchStyle: 'running', toast: '리본 패치가 추가되었습니다.' });
+        }
+      }
+
+      function draw3DThreadSegment(ctx, x1, y1, x2, y2, width, color) {
+        var mx = (x1 + x2) / 2;
+        var my = (y1 + y2) / 2;
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+        var len = Math.hypot(dx, dy) || 1;
+        var nx = -dy / len;
+        var ny = dx / len;
+        var cx = mx + nx * 1.0;
+        var cy = my + ny * 1.0;
+
+        ctx.strokeStyle = 'rgba(72, 42, 26, 0.30)';
+        ctx.lineWidth = width + 0.85;
+        ctx.beginPath();
+        ctx.moveTo(x1 + 0.85, y1 + 1.25);
+        ctx.quadraticCurveTo(cx + 0.85, cy + 1.25, x2 + 0.85, y2 + 1.25);
+        ctx.stroke();
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(cx, cy, x2, y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+        ctx.lineWidth = Math.max(0.6, width * 0.32);
+        ctx.beginPath();
+        ctx.moveTo(x1 - 0.25, y1 - 0.45);
+        ctx.quadraticCurveTo(cx - 0.25, cy - 0.45, x2 - 0.25, y2 - 0.45);
+        ctx.stroke();
+      }
+
+      function drawDelicateStitches(ctx, pts, style, color, scale) {
+        if (style === 'none' || style === 'pinking' || !pts || pts.length < 3) return;
+        var threadW = Math.max(1.5, Math.min(2.6, 2.2 / Math.max(0.55, scale)));
+        var insetPts = resampleClosedPolygon(pts, 14);
+        var n = insetPts.length;
+        var sewn = [];
+        var signedArea = 0;
+        var i;
+
+        for (i = 0; i < n; i++) {
+          var pa = insetPts[i];
+          var pb = insetPts[(i + 1) % n];
+          signedArea += (pa.x * pb.y - pb.x * pa.y);
+        }
+        var orient = signedArea >= 0 ? 1 : -1;
+
+        for (i = 0; i < n; i++) {
+          var prev = insetPts[(i - 1 + n) % n];
+          var curr = insetPts[i];
+          var next = insetPts[(i + 1) % n];
+          var v1x = curr.x - prev.x, v1y = curr.y - prev.y;
+          var v2x = next.x - curr.x, v2y = next.y - curr.y;
+          var l1 = Math.hypot(v1x, v1y) || 1;
+          var l2 = Math.hypot(v2x, v2y) || 1;
+          var ux1 = v1x / l1, uy1 = v1y / l1;
+          var ux2 = v2x / l2, uy2 = v2y / l2;
+          var dot = ux1 * ux2 + uy1 * uy2;
+          var cross = (ux1 * uy2 - uy1 * ux2) * orient;
+          var isSharpConcave = cross < -0.22 || (cross < -0.1 && dot < 0.65);
+
+          var dx = next.x - prev.x;
+          var dy = next.y - prev.y;
+          var len = Math.hypot(dx, dy) || 1;
+          var nx = dy / len;
+          var ny = -dx / len;
+          sewn.push({ x: curr.x - nx * 8, y: curr.y - ny * 8, nx: nx, ny: ny, isSharpConcave: isSharpConcave, dot: dot });
+        }
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (style === 'running') {
+          for (i = 0; i < n; i += 2) {
+            var a = sewn[i];
+            var b = sewn[(i + 1) % n];
+            draw3DThreadSegment(ctx, a.x, a.y, b.x, b.y, threadW, color);
+          }
+        } else if (style === 'blanket') {
+          var thickW = threadW * 1.32;
+          for (i = 0; i < n; i++) {
+            var ba = sewn[i];
+            var bb = sewn[(i + 1) % n];
+            draw3DThreadSegment(ctx, ba.x + ba.nx * 7.2, ba.y + ba.ny * 7.2, bb.x + bb.nx * 7.2, bb.y + bb.ny * 7.2, thickW * 0.88, color);
+          }
+          for (i = 0; i < n; i++) {
+            var sp = sewn[i];
+            if (sp.isSharpConcave) continue;
+            var legDepth = sp.dot < 0.85 ? 5.2 : 8.2;
+            var ox = sp.x + sp.nx * 7.2;
+            var oy = sp.y + sp.ny * 7.2;
+            var ix = sp.x - sp.nx * legDepth;
+            var iy = sp.y - sp.ny * legDepth;
+
+            ctx.fillStyle = 'rgba(58, 32, 18, 0.56)';
+            ctx.beginPath();
+            ctx.arc(ix, iy, thickW * 0.54, 0, Math.PI * 2);
+            ctx.fill();
+
+            draw3DThreadSegment(ctx, ox, oy, ix, iy, thickW, color);
+          }
+        } else if (style === 'zigzag') {
+          for (i = 0; i < n; i++) {
+            var za = sewn[i];
+            var zb = sewn[(i + 1) % n];
+            var offA = (i % 2 === 0) ? 5.2 : -5.2;
+            var offB = ((i + 1) % 2 === 0) ? 5.2 : -5.2;
+            draw3DThreadSegment(ctx, za.x + za.nx * offA, za.y + za.ny * offA, zb.x + zb.nx * offB, zb.y + zb.ny * offB, threadW, color);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawRealisticButtonDetails(ctx, p) {
+        if (p.holes !== 2 && p.holes !== 4) return;
+        var bScale = p.buttonScale || 1.0;
+
+        ctx.save();
+        ctx.scale(bScale, bScale);
+
+        // STRICT RULE: Only draw circular button rim when shapeType === 'button'
+        if (p.shapeType === 'button') {
+          var r = Math.min(p.w, p.h) * 0.34;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, Math.PI * 0.9, Math.PI * 1.95);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(110, 72, 48, 0.16)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, -Math.PI * 0.05, Math.PI * 0.9);
+          ctx.stroke();
+        }
+
+        var holes = p.holes === 2
+          ? [{ x: -16, y: 0 }, { x: 16, y: 0 }]
+          : [{ x: -15, y: -15 }, { x: 15, y: -15 }, { x: -15, y: 15 }, { x: 15, y: 15 }];
+
+        holes.forEach(function (h) {
+          ctx.fillStyle = '#3E291E';
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        });
+
+        var threadColor = p.stitchColor || '#FFFFFF';
+        ctx.lineCap = 'round';
+        if (p.holes === 2) {
+          draw3DThreadSegment(ctx, -16, 0, 16, 0, 4.2, threadColor);
+        } else {
+          draw3DThreadSegment(ctx, -15, -15, 15, 15, 4.0, threadColor);
+          draw3DThreadSegment(ctx, 15, -15, -15, 15, 4.0, threadColor);
+        }
+        ctx.restore();
+      }
+
+      function drawSinglePatch(ctx, p, isSelected, exportMode) {
+        var poly = (p.stitchStyle === 'pinking')
+          ? buildPinkingPolygon(p.basePoints, 13, 7.5)
+          : p.basePoints;
+        var puff = (p.puff !== undefined ? p.puff : 75) / 100;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.scale(p.scale, p.scale);
+
+        // Multi-layered soft outer drop shadow
+        if (puff > 0.02) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(72, 46, 30, ' + (0.08 + puff * 0.14) + ')';
+          ctx.shadowBlur = 14 + puff * 20;
+          ctx.shadowOffsetX = 3 + puff * 5;
+          ctx.shadowOffsetY = 6 + puff * 10;
+          ctx.fillStyle = '#FFFFFF';
+          tracePolygon(ctx, poly);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(72, 46, 30, ' + (0.06 + puff * 0.12) + ')';
+          ctx.shadowBlur = 6 + puff * 8;
+          ctx.shadowOffsetX = 1 + puff * 2;
+          ctx.shadowOffsetY = 2 + puff * 4;
+          ctx.fillStyle = '#FFFFFF';
+          tracePolygon(ctx, poly);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Clip and draw fabric / photo
+        ctx.save();
+        tracePolygon(ctx, poly);
+        ctx.clip();
+
+        if (p.photoDataUrl && photoImgCache.has(p.id)) {
+          var img = photoImgCache.get(p.id);
+          ctx.drawImage(img, -p.w / 2 - 20, -p.h / 2 - 20, p.w + 40, p.h + 40);
+          applyFabricWeave(ctx, p.w + 40, p.h + 40, 0.04);
+        } else {
+          var pat = patternCache[p.patternId] || generatePatternCanvas(p.patternId, 760, 460);
+          ctx.drawImage(pat, -380, -230, 760, 460);
+        }
+
+        // 3D cotton-stuffed inner bevel & radial dome highlight
+        if (puff > 0.02) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(65, 38, 22, ' + (0.14 + puff * 0.24) + ')';
+          ctx.lineWidth = 10 + puff * 18;
+          ctx.shadowColor = 'rgba(65, 38, 22, ' + (0.28 + puff * 0.30) + ')';
+          ctx.shadowBlur = 12 + puff * 14;
+          ctx.shadowOffsetX = -5 * puff;
+          ctx.shadowOffsetY = -7 * puff;
+          tracePolygon(ctx, poly);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.25 + puff * 0.35) + ')';
+          ctx.lineWidth = 6 + puff * 12;
+          ctx.shadowColor = 'rgba(255, 255, 255, ' + (0.45 * puff) + ')';
+          ctx.shadowBlur = 10 + puff * 8;
+          ctx.shadowOffsetX = 4 * puff;
+          ctx.shadowOffsetY = 5 * puff;
+          tracePolygon(ctx, poly);
+          ctx.stroke();
+          ctx.restore();
+
+          var domeR = Math.max(p.w, p.h) * 0.68;
+          var sheen = ctx.createRadialGradient(-p.w * 0.14, -p.h * 0.16, 4, 0, 0, domeR);
+          sheen.addColorStop(0, 'rgba(255, 255, 255, ' + (0.38 * puff) + ')');
+          sheen.addColorStop(0.45, 'rgba(255, 255, 255, ' + (0.12 * puff) + ')');
+          sheen.addColorStop(0.75, 'rgba(255, 255, 255, 0)');
+          sheen.addColorStop(1, 'rgba(85, 52, 32, ' + (0.18 * puff) + ')');
+          ctx.fillStyle = sheen;
+          ctx.fillRect(-p.w, -p.h, p.w * 2, p.h * 2);
+        }
+        ctx.restore();
+
+        // Stitches
+        drawDelicateStitches(ctx, p.basePoints, p.stitchStyle, p.stitchColor, p.scale);
+
+        // Button holes/threads
+        drawRealisticButtonDetails(ctx, p);
+
+        // Minimal corner dots ONLY when selected (hidden during PNG export)
+        if (!exportMode && isSelected) {
+          var hw = p.w / 2 + 12;
+          var hh = p.h / 2 + 12;
+          var r = 5.5 / Math.max(0.5, p.scale);
+          ctx.save();
+          ctx.fillStyle = '#18181B';
+          [[-hw, -hh], [hw, -hh], [-hw, hh], [hw, hh]].forEach(function (pt) {
+            ctx.beginPath();
+            ctx.arc(pt[0], pt[1], r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      function drawStyledText(ctx, text, x, y, fillStyle, strokeMult) {
+        ctx.save();
+        if (state.shadowEnabled && state.shadowBlur > 0) {
+          ctx.shadowColor = state.shadowColor;
+          ctx.shadowBlur = state.shadowBlur * 1.4;
+          ctx.shadowOffsetY = 3;
+        }
+        if (state.numStrokeWidth > 0) {
+          ctx.lineWidth = state.numStrokeWidth * strokeMult;
+          ctx.strokeStyle = state.numStrokeColor;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.strokeText(text, x, y);
+        }
+        ctx.fillStyle = fillStyle;
+        ctx.fillText(text, x, y);
+        ctx.restore();
+      }
+
+      function renderMainCanvas(exportMode) {
+        var W = mainCanvas.width;
+        var H = mainCanvas.height;
+        var ctx = mainCtx;
+
+        ctx.fillStyle = state.bgColor;
+        ctx.fillRect(0, 0, W, H);
+        if (state.linenOverlay) applyFabricWeave(ctx, W, H, 0.028);
+
+        var offsetX = state.calOffsetX || 0;
+        var contentTop = state.calOffsetY;
+
+        ctx.save();
+        ctx.translate(offsetX, 0);
+
+        if (state.showTitle && (state.title || '').trim()) {
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '700 ' + (state.mode === 'annual' ? 54 : 64) + 'px ' + state.font;
+          drawStyledText(ctx, state.title, W / 2, contentTop, state.numColor, 1.5);
+          ctx.restore();
+          contentTop += state.mode === 'annual' ? 76 : 96;
+        }
+
+        if (state.mode === 'single') {
+          var padX = 88;
+          var gridW = W - padX * 2;
+          var colW = gridW / 7;
+          var days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '600 24px "Noto Sans KR", sans-serif';
+          days.forEach(function (d, idx) {
+            ctx.fillStyle = idx === 0 ? state.sunColor : (idx === 6 ? state.satColor : state.numColor);
+            ctx.globalAlpha = (idx === 0 || idx === 6) ? 1 : 0.65;
+            ctx.fillText(d, padX + colW * idx + colW / 2, contentTop);
+          });
+          ctx.restore();
+
+          var firstDay = new Date(state.year, state.month - 1, 1).getDay();
+          var totalDays = new Date(state.year, state.month, 0).getDate();
+          var startY = contentTop + 76;
+          var rowH = 92;
+
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '600 48px ' + state.font;
+          var row = 0, col = firstDay;
+          for (var date = 1; date <= totalDays; date++) {
+            var cx = padX + col * colW + colW / 2;
+            var cy = startY + row * rowH;
+            var fill = col === 0 ? state.sunColor : (col === 6 ? state.satColor : state.numColor);
+            drawStyledText(ctx, String(date), cx, cy, fill, 1.6);
+            col++;
+            if (col > 6) { col = 0; row++; }
+          }
+          ctx.restore();
+        } else {
+          var cols = state.annualCols === 4 ? 4 : 3;
+          var gapX = state.annualGapX;
+          var gapY = state.annualGapY;
+          var aPadX = 56;
+          var availW = W - aPadX * 2 - gapX * (cols - 1);
+          var boxW = availW / cols;
+          var boxH = cols === 4 ? 225 : 220;
+          var shortDays = ['일', '월', '화', '수', '목', '금', '토'];
+
+          for (var m = 1; m <= 12; m++) {
+            var mr = Math.floor((m - 1) / cols);
+            var mc = (m - 1) % cols;
+            var bx = aPadX + mc * (boxW + gapX);
+            var by = contentTop + mr * (boxH + gapY);
+            var cellW = boxW / 7;
+
+            ctx.save();
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.font = '700 ' + (cols === 4 ? 24 : 28) + 'px ' + state.font;
+            drawStyledText(ctx, m + '월', bx + 6, by + 12, state.numColor, 1.1);
+            ctx.restore();
+
+            var dayHeaderY = by + (cols === 4 ? 42 : 46);
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '600 ' + (cols === 4 ? 13 : 15) + 'px "Noto Sans KR", sans-serif';
+            shortDays.forEach(function (sd, idx) {
+              ctx.fillStyle = idx === 0 ? state.sunColor : (idx === 6 ? state.satColor : state.numColor);
+              ctx.globalAlpha = (idx === 0 || idx === 6) ? 0.95 : 0.65;
+              ctx.fillText(sd, bx + cellW * idx + cellW / 2, dayHeaderY);
+            });
+            ctx.restore();
+
+            var mFirst = new Date(state.year, m - 1, 1).getDay();
+            var mTotal = new Date(state.year, m, 0).getDate();
+            var numStartY = dayHeaderY + (cols === 4 ? 26 : 29);
+            var rowStep = cols === 4 ? 26 : 28;
+
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '600 ' + (cols === 4 ? 17 : 20) + 'px ' + state.font;
+            var dr = 0, dc = mFirst;
+            for (var md = 1; md <= mTotal; md++) {
+              var dx = bx + dc * cellW + cellW / 2;
+              var dy = numStartY + dr * rowStep;
+              var mFill = dc === 0 ? state.sunColor : (dc === 6 ? state.satColor : state.numColor);
+              drawStyledText(ctx, String(md), dx, dy, mFill, 0.9);
+              dc++;
+              if (dc > 6) { dc = 0; dr++; }
+            }
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+
+        state.patches.forEach(function (p) {
+          drawSinglePatch(ctx, p, p.id === selectedPatchId, !!exportMode);
+        });
+
+        document.getElementById('patchCountBadge').textContent = '패치 ' + state.patches.length + '개';
+      }
+
+      function hitTestPatch(x, y) {
+        for (var i = state.patches.length - 1; i >= 0; i--) {
+          var p = state.patches[i];
+          var dx = x - p.x;
+          var dy = y - p.y;
+          var rad = -(p.rotation * Math.PI) / 180;
+          var lx = (dx * Math.cos(rad) - dy * Math.sin(rad)) / p.scale;
+          var ly = (dx * Math.sin(rad) + dy * Math.cos(rad)) / p.scale;
+          if (Math.abs(lx) <= p.w / 2 + 18 && Math.abs(ly) <= p.h / 2 + 18) return p;
+        }
+        return null;
+      }
+
+      function bringPatchToFront(id) {
+        var idx = state.patches.findIndex(function (it) { return it.id === id; });
+        if (idx !== -1 && idx !== state.patches.length - 1) {
+          var item = state.patches.splice(idx, 1)[0];
+          state.patches.push(item);
+        }
+      }
+
+      function getTouchMetrics(touches) {
+        var rect = mainCanvas.getBoundingClientRect();
+        var t0 = touches[0], t1 = touches[1];
+        var x0 = ((t0.clientX - rect.left) / rect.width) * mainCanvas.width;
+        var y0 = ((t0.clientY - rect.top) / rect.height) * mainCanvas.height;
+        var x1 = ((t1.clientX - rect.left) / rect.width) * mainCanvas.width;
+        var y1 = ((t1.clientY - rect.top) / rect.height) * mainCanvas.height;
+        return {
+          dist: Math.hypot(x1 - x0, y1 - y0) || 1,
+          angle: (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
+        };
+      }
+
+      function findSelectedPatch() {
+        return state.patches.find(function (it) { return it.id === selectedPatchId; }) || null;
+      }
+
+      /**
+       * CRITICAL FIX FOR MOBILE SCROLLING:
+       * - 1 finger: ONLY call e.preventDefault() when actually hitting/dragging a patch!
+       *   Touching empty canvas background lets the browser scroll the page smoothly.
+       * - 2 fingers: Always call e.preventDefault() for pinch-to-scale & twist-to-rotate.
+       */
+      function startMainDrag(e) {
+        if (e.touches && e.touches.length === 2) {
+          e.preventDefault();
+          var sp = findSelectedPatch();
+          if (sp) {
+            isDraggingPatch = false;
+            isPinching = true;
+            var m = getTouchMetrics(e.touches);
+            pinchStartDist = m.dist;
+            pinchStartAngle = m.angle;
+            pinchStartScale = sp.scale;
+            pinchStartRot = sp.rotation;
+          }
+          return;
+        }
+        var pt = getCanvasPoint(mainCanvas, e);
+        var hit = hitTestPatch(pt.x, pt.y);
+        if (hit) {
+          e.preventDefault();
+          bringPatchToFront(hit.id);
+          selectedPatchId = hit.id;
+          isDraggingPatch = true;
+          dragOffsetX = pt.x - hit.x;
+          dragOffsetY = pt.y - hit.y;
+          syncPatchControls();
+          renderMainCanvas(false);
+        } else {
+          // 빈 배경 터치 시 e.preventDefault()를 호출하지 않아 페이지 세로 스크롤 허용
+          isDraggingPatch = false;
+          if (selectedPatchId !== null) {
+            selectedPatchId = null;
+            syncPatchControls();
+            renderMainCanvas(false);
+          }
+        }
+      }
+
+      function moveMainDrag(e) {
+        if (e.touches && e.touches.length === 2 && isPinching) {
+          e.preventDefault();
+          var sp = findSelectedPatch();
+          if (sp) {
+            var m = getTouchMetrics(e.touches);
+            sp.scale = Math.max(0.25, Math.min(2.6, pinchStartScale * (m.dist / pinchStartDist)));
+            sp.rotation = pinchStartRot + (m.angle - pinchStartAngle);
+            syncPatchControls();
+            renderMainCanvas(false);
+          }
+          return;
+        }
+        if (!isDraggingPatch) return; // 빈 배경 스와이프 시 기본 스크롤 통과
+        e.preventDefault();
+        var pt = getCanvasPoint(mainCanvas, e);
+        var sp2 = findSelectedPatch();
+        if (sp2) {
+          sp2.x = pt.x - dragOffsetX;
+          sp2.y = pt.y - dragOffsetY;
+          renderMainCanvas(false);
+        }
+      }
+
+      function endMainDrag(e) {
+        if (isPinching && (!e || !e.touches || e.touches.length < 2)) isPinching = false;
+        if (isDraggingPatch) isDraggingPatch = false;
+      }
+
+      mainCanvas.addEventListener('mousedown', startMainDrag);
+      mainCanvas.addEventListener('mousemove', moveMainDrag);
+      window.addEventListener('mouseup', endMainDrag);
+      mainCanvas.addEventListener('touchstart', startMainDrag, { passive: false });
+      mainCanvas.addEventListener('touchmove', moveMainDrag, { passive: false });
+      mainCanvas.addEventListener('touchend', endMainDrag);
+
+      function toggleBtnGroup(selector, isActiveFn) {
+        document.querySelectorAll(selector).forEach(function (btn) {
+          var active = isActiveFn(btn);
+          btn.classList.toggle('bg-[#18181B]', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-[#18181B]', active);
+          btn.classList.toggle('bg-white', !active);
+          btn.classList.toggle('text-[#18181B]', !active);
+          btn.classList.toggle('border-[#E5E7EB]', !active);
+        });
+      }
+
+      function renderPatchThumbStrip() {
+        var strip = document.getElementById('patchThumbList');
+        var countEl = document.getElementById('patchListCount');
+        if (!strip) return;
+
+        if (countEl) countEl.textContent = '총 ' + state.patches.length + '개';
+        strip.innerHTML = '';
+
+        if (state.patches.length === 0) {
+          var emptyMsg = document.createElement('div');
+          emptyMsg.className = 'w-full text-center text-xs text-[#A1A1AA] py-4';
+          emptyMsg.textContent = '아직 추가된 천 조각이 없습니다.';
+          strip.appendChild(emptyMsg);
+          return;
+        }
+
+        for (var i = state.patches.length - 1; i >= 0; i--) {
+          (function (patch) {
+            var isSel = patch.id === selectedPatchId;
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'shrink-0 w-[68px] h-[68px] rounded-xl border-2 bg-white p-1 flex items-center justify-center transition active:scale-95 ' +
+              (isSel ? 'border-[#18181B] shadow-sm ring-1 ring-[#18181B]/20' : 'border-[#E5E7EB] hover:border-[#A1A1AA]');
+
+            var c = document.createElement('canvas');
+            c.width = 112;
+            c.height = 112;
+            c.className = 'w-full h-full block';
+            var tctx = c.getContext('2d');
+
+            var maxDim = Math.max(patch.w || 100, patch.h || 100, 1);
+            var fitScale = 76 / maxDim;
+            var miniPatch = {
+              id: patch.id,
+              shapeType: patch.shapeType,
+              patternId: patch.patternId,
+              photoDataUrl: patch.photoDataUrl,
+              basePoints: patch.basePoints,
+              x: 56,
+              y: 56,
+              scale: fitScale,
+              rotation: patch.rotation || 0,
+              puff: patch.puff !== undefined ? patch.puff : 75,
+              stitchStyle: patch.stitchStyle,
+              stitchColor: patch.stitchColor,
+              holes: patch.holes,
+              buttonScale: patch.buttonScale || 1.0,
+              w: patch.w,
+              h: patch.h
+            };
+            drawSinglePatch(tctx, miniPatch, false, true);
+
+            btn.appendChild(c);
+            btn.addEventListener('click', function () {
+              bringPatchToFront(patch.id);
+              selectedPatchId = patch.id;
+              syncPatchControls();
+              renderMainCanvas(false);
+            });
+            strip.appendChild(btn);
+          })(state.patches[i]);
+        }
+      }
+
+      function syncPatchControls() {
+        renderPatchThumbStrip();
+
+        var p = findSelectedPatch();
+        var emptyEl = document.getElementById('noPatchSelected');
+        var ctrlEl = document.getElementById('patchControls');
+        if (!p) {
+          emptyEl.classList.remove('hidden');
+          ctrlEl.classList.add('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+        ctrlEl.classList.remove('hidden');
+
+        document.getElementById('patchScaleInput').value = p.scale;
+        document.getElementById('patchScaleVal').textContent = Math.round(p.scale * 100) + '%';
+        document.getElementById('patchRotInput').value = Math.round(p.rotation);
+        document.getElementById('patchRotVal').textContent = Math.round(p.rotation) + '°';
+        var puff = p.puff !== undefined ? p.puff : 75;
+        document.getElementById('patchPuffInput').value = puff;
+        document.getElementById('patchPuffVal').textContent = puff + '%';
+        document.getElementById('patchStitchColorPicker').value = p.stitchColor || '#FFFFFF';
+
+        var bScale = p.buttonScale || 1.0;
+        document.getElementById('buttonScaleInput').value = bScale;
+        document.getElementById('buttonScaleVal').textContent = Math.round(bScale * 100) + '%';
+        document.getElementById('buttonSizeWrap').classList.toggle('hidden', !p.holes);
+
+        toggleBtnGroup('.stitch-style-btn', function (b) { return b.dataset.stitchStyle === p.stitchStyle; });
+        toggleBtnGroup('.holes-btn', function (b) { return Number(b.dataset.holes) === (p.holes || 0); });
+      }
+
+      function syncCalendarModeUI() {
+        var isAnnual = state.mode === 'annual';
+        document.getElementById('annualControls').classList.toggle('hidden', !isAnnual);
+        document.getElementById('monthSelectorWrap').classList.toggle('opacity-40', isAnnual);
+        document.getElementById('calMonth').disabled = isAnnual;
+        document.getElementById('titleInputWrap').classList.toggle('hidden', !state.showTitle);
+
+        document.querySelectorAll('.mode-btn').forEach(function (btn) {
+          var active = btn.dataset.mode === state.mode;
+          btn.classList.toggle('bg-[#18181B]', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('text-[#52525B]', !active);
+        });
+        toggleBtnGroup('.cols-btn', function (b) { return Number(b.dataset.cols) === state.annualCols; });
+      }
+
+      function setCalPositionUI(y, x) {
+        state.calOffsetY = y;
+        state.calOffsetX = x;
+        document.getElementById('calYInput').value = y;
+        document.getElementById('calYVal').textContent = y;
+        document.getElementById('calXInput').value = x;
+        document.getElementById('calXVal').textContent = x + 'px';
+        renderMainCanvas(false);
+      }
+
+      function initUI() {
+        var guideModal = document.getElementById('guideModal');
+        document.getElementById('btnOpenGuide').addEventListener('click', function () { guideModal.classList.remove('hidden'); });
+        document.getElementById('btnCloseGuide').addEventListener('click', function () { guideModal.classList.add('hidden'); });
+        document.getElementById('btnConfirmGuide').addEventListener('click', function () { guideModal.classList.add('hidden'); });
+        guideModal.addEventListener('click', function (e) { if (e.target === guideModal) guideModal.classList.add('hidden'); });
+
+        var saveModal = document.getElementById('saveModal');
+        document.getElementById('btnCloseSaveModal').addEventListener('click', function () { saveModal.classList.add('hidden'); });
+        document.getElementById('btnOkSaveModal').addEventListener('click', function () { saveModal.classList.add('hidden'); });
+        saveModal.addEventListener('click', function (e) { if (e.target === saveModal) saveModal.classList.add('hidden'); });
+
+        var monthSelect = document.getElementById('calMonth');
+        for (var m = 1; m <= 12; m++) {
+          var opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m + '월';
+          monthSelect.appendChild(opt);
+        }
+        monthSelect.value = state.month;
+
+        var fontGrid = document.getElementById('fontGrid');
+        FONTS.forEach(function (f) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'font-btn p-2 rounded-lg border text-center transition bg-white border-[#E5E7EB] hover:border-[#A1A1AA]';
+          btn.dataset.font = f.id;
+          btn.innerHTML = '<div class="text-base leading-tight text-[#18181B]" style=\'font-family:' + f.id + '\'>' + f.sample + '</div><div class="text-[10px] text-[#71717A] mt-0.5">' + f.label + '</div>';
+          btn.addEventListener('click', function () {
+            state.font = f.id;
+            updateFontActive();
+            renderMainCanvas(false);
+          });
+          fontGrid.appendChild(btn);
+        });
+        function updateFontActive() {
+          document.querySelectorAll('.font-btn').forEach(function (b) {
+            var active = b.dataset.font === state.font;
+            b.classList.toggle('border-[#18181B]', active);
+            b.classList.toggle('bg-[#F4F4F5]', active);
+            b.classList.toggle('border-[#E5E7EB]', !active);
+            b.classList.toggle('bg-white', !active);
+          });
+        }
+        updateFontActive();
+
+        document.querySelectorAll('.tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var tab = btn.dataset.tab;
+            document.querySelectorAll('.tab-btn').forEach(function (b) {
+              b.classList.remove('bg-[#18181B]', 'text-white');
+              b.classList.add('text-[#52525B]');
+            });
+            btn.classList.add('bg-[#18181B]', 'text-white');
+            btn.classList.remove('text-[#52525B]');
+            document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.add('hidden'); });
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            if (tab === 'patch') renderPatchThumbStrip();
+          });
+        });
+
+        var btnDraw = document.getElementById('btnCutModeDraw');
+        var btnErase = document.getElementById('btnCutModeErase');
+        function updateCutModeUI() {
+          var isDraw = cutToolMode === 'draw';
+          btnDraw.className = isDraw
+            ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#18181B] text-white border border-[#18181B] transition active:scale-95'
+            : 'px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-[#18181B] border border-[#E5E7EB] hover:bg-[#F4F4F5] transition active:scale-95';
+          btnErase.className = !isDraw
+            ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#18181B] text-white border border-[#18181B] transition active:scale-95'
+            : 'px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-[#18181B] border border-[#E5E7EB] hover:bg-[#F4F4F5] transition active:scale-95';
+        }
+        btnDraw.addEventListener('click', function () { cutToolMode = 'draw'; updateCutModeUI(); });
+        btnErase.addEventListener('click', function () { cutToolMode = 'erase'; updateCutModeUI(); });
+
+        document.getElementById('photoUploadInput').addEventListener('change', function (e) {
+          var file = e.target.files && e.target.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            var img = new Image();
+            img.onload = function () {
+              uploadedPhotoImg = img;
+              uploadedPhotoDataUrl = ev.target.result;
+              cutPoints = [];
+              document.getElementById('cutterHint').classList.remove('hidden');
+              renderPatternGrid();
+              renderCutterCanvas();
+              showToast('사진을 불러왔습니다.');
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+          e.target.value = '';
+        });
+
+        document.querySelectorAll('.cut-stitch-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            currentCutStitchColor = btn.dataset.cutStitch;
+            document.querySelectorAll('.cut-stitch-btn').forEach(function (b) {
+              b.classList.remove('border-2', 'border-[#18181B]');
+              b.classList.add('border', 'border-[#D4D4D8]');
+            });
+            btn.classList.remove('border', 'border-[#D4D4D8]');
+            btn.classList.add('border-2', 'border-[#18181B]');
+            renderCutterCanvas();
+          });
+        });
+
+        document.getElementById('btnClearCut').addEventListener('click', function () {
+          cutPoints = [];
+          document.getElementById('cutterHint').classList.remove('hidden');
+          renderCutterCanvas();
+        });
+
+        document.getElementById('btnCutAndAttach').addEventListener('click', function () {
+          if (cutPoints.length < 8) { showToast('천 위에 먼저 모양을 그려주세요.'); return; }
+          addPatchFromRawPoints(cutPoints, { shapeType: 'freehand', stitchStyle: 'blanket', toast: '그린 모양이 달력에 추가되었습니다.' });
+          cutPoints = [];
+          document.getElementById('cutterHint').classList.remove('hidden');
+          renderCutterCanvas();
+        });
+
+        document.querySelectorAll('.shape-add-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () { addPresetShape(btn.dataset.shape); });
+        });
+
+        // 패치 편집 컨트롤
+        document.getElementById('patchScaleInput').addEventListener('input', function (e) {
+          var p = findSelectedPatch(); if (!p) return;
+          p.scale = parseFloat(e.target.value);
+          document.getElementById('patchScaleVal').textContent = Math.round(p.scale * 100) + '%';
+          renderMainCanvas(false);
+        });
+        document.getElementById('patchRotInput').addEventListener('input', function (e) {
+          var p = findSelectedPatch(); if (!p) return;
+          p.rotation = parseFloat(e.target.value);
+          document.getElementById('patchRotVal').textContent = Math.round(p.rotation) + '°';
+          renderMainCanvas(false);
+          renderPatchThumbStrip();
+        });
+        document.getElementById('patchPuffInput').addEventListener('input', function (e) {
+          var p = findSelectedPatch(); if (!p) return;
+          p.puff = parseInt(e.target.value, 10);
+          document.getElementById('patchPuffVal').textContent = p.puff + '%';
+          renderMainCanvas(false);
+          renderPatchThumbStrip();
+        });
+        document.getElementById('buttonScaleInput').addEventListener('input', function (e) {
+          var p = findSelectedPatch(); if (!p) return;
+          p.buttonScale = parseFloat(e.target.value);
+          document.getElementById('buttonScaleVal').textContent = Math.round(p.buttonScale * 100) + '%';
+          renderMainCanvas(false);
+          renderPatchThumbStrip();
+        });
+
+        document.querySelectorAll('.stitch-style-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var p = findSelectedPatch(); if (!p) return;
+            p.stitchStyle = btn.dataset.stitchStyle;
+            syncPatchControls(); renderMainCanvas(false);
+          });
+        });
+
+        document.querySelectorAll('.holes-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var p = findSelectedPatch(); if (!p) return;
+            p.holes = Number(btn.dataset.holes);
+            if (p.holes > 0 && !p.buttonScale) p.buttonScale = 1.0;
+            syncPatchControls(); renderMainCanvas(false);
+          });
+        });
+
+        document.querySelectorAll('.patch-stitch-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var p = findSelectedPatch(); if (!p) return;
+            p.stitchColor = btn.dataset.patchStitch;
+            document.getElementById('patchStitchColorPicker').value = p.stitchColor;
+            renderMainCanvas(false);
+            renderPatchThumbStrip();
+          });
+        });
+        document.getElementById('patchStitchColorPicker').addEventListener('input', function (e) {
+          var p = findSelectedPatch(); if (!p) return;
+          p.stitchColor = e.target.value; renderMainCanvas(false); renderPatchThumbStrip();
+        });
+
+        document.getElementById('btnBringFront').addEventListener('click', function () {
+          if (!selectedPatchId) return;
+          bringPatchToFront(selectedPatchId);
+          renderMainCanvas(false);
+          renderPatchThumbStrip();
+        });
+        document.getElementById('btnSendBack').addEventListener('click', function () {
+          var idx = state.patches.findIndex(function (it) { return it.id === selectedPatchId; });
+          if (idx === -1) return;
+          var item = state.patches.splice(idx, 1)[0];
+          state.patches.unshift(item);
+          renderMainCanvas(false);
+          renderPatchThumbStrip();
+        });
+        document.getElementById('btnDuplicatePatch').addEventListener('click', function () {
+          var p = findSelectedPatch(); if (!p) return;
+          var copy = {
+            id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            shapeType: p.shapeType,
+            patternId: p.patternId,
+            photoDataUrl: p.photoDataUrl,
+            basePoints: p.basePoints.map(function (pt) { return { x: pt.x, y: pt.y }; }),
+            x: p.x + 36, y: p.y + 36,
+            scale: p.scale, rotation: p.rotation,
+            puff: p.puff !== undefined ? p.puff : 75,
+            stitchStyle: p.stitchStyle, stitchColor: p.stitchColor,
+            holes: p.holes, buttonScale: p.buttonScale,
+            w: p.w, h: p.h
+          };
+          if (photoImgCache.has(p.id)) photoImgCache.set(copy.id, photoImgCache.get(p.id));
+          state.patches.push(copy); selectedPatchId = copy.id;
+          syncPatchControls(); renderMainCanvas(false);
+        });
+        document.getElementById('btnDeletePatch').addEventListener('click', function () {
+          state.patches = state.patches.filter(function (it) { return it.id !== selectedPatchId; });
+          selectedPatchId = null; syncPatchControls(); renderMainCanvas(false);
+        });
+
+        // 달력 위치 조절
+        document.getElementById('calYInput').addEventListener('input', function (e) {
+          state.calOffsetY = parseInt(e.target.value, 10) || 1060;
+          document.getElementById('calYVal').textContent = state.calOffsetY;
+          renderMainCanvas(false);
+        });
+        document.getElementById('calXInput').addEventListener('input', function (e) {
+          state.calOffsetX = parseInt(e.target.value, 10) || 0;
+          document.getElementById('calXVal').textContent = state.calOffsetX + 'px';
+          renderMainCanvas(false);
+        });
+        document.querySelectorAll('.cal-pos-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var pos = btn.dataset.calPos;
+            var isAnnual = state.mode === 'annual';
+            if (pos === 'top') setCalPositionUI(isAnnual ? 240 : 280, 0);
+            else if (pos === 'center') setCalPositionUI(isAnnual ? 480 : 680, 0);
+            else setCalPositionUI(isAnnual ? 720 : 1080, 0);
+          });
+        });
+
+        // 달력 모드 & 설정
+        document.querySelectorAll('.mode-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.mode = btn.dataset.mode;
+            if (state.mode === 'annual' && state.calOffsetY > 820) setCalPositionUI(620, state.calOffsetX);
+            if (state.mode === 'single' && state.calOffsetY < 480) setCalPositionUI(1060, state.calOffsetX);
+            syncCalendarModeUI();
+            renderMainCanvas(false);
+          });
+        });
+        document.querySelectorAll('.cols-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.annualCols = Number(btn.dataset.cols);
+            syncCalendarModeUI(); renderMainCanvas(false);
+          });
+        });
+
+        document.getElementById('bgColorPicker').addEventListener('input', function (e) {
+          state.bgColor = e.target.value; renderMainCanvas(false);
+        });
+        document.querySelectorAll('.bg-preset-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.bgColor = btn.dataset.bg;
+            document.getElementById('bgColorPicker').value = state.bgColor;
+            renderMainCanvas(false);
+          });
+        });
+        document.getElementById('linenToggle').addEventListener('change', function (e) {
+          state.linenOverlay = e.target.checked; renderMainCanvas(false);
+        });
+        document.getElementById('showTitleToggle').addEventListener('change', function (e) {
+          state.showTitle = e.target.checked; syncCalendarModeUI(); renderMainCanvas(false);
+        });
+        document.getElementById('calYear').addEventListener('input', function (e) {
+          state.year = parseInt(e.target.value, 10) || 2026; renderMainCanvas(false);
+        });
+        document.getElementById('calMonth').addEventListener('change', function (e) {
+          state.month = parseInt(e.target.value, 10) || 1; renderMainCanvas(false);
+        });
+        document.getElementById('calTitle').addEventListener('input', function (e) {
+          state.title = e.target.value; renderMainCanvas(false);
+        });
+        document.getElementById('annualGapX').addEventListener('input', function (e) {
+          state.annualGapX = parseInt(e.target.value, 10);
+          document.getElementById('gapXVal').textContent = state.annualGapX + 'px';
+          renderMainCanvas(false);
+        });
+        document.getElementById('annualGapY').addEventListener('input', function (e) {
+          state.annualGapY = parseInt(e.target.value, 10);
+          document.getElementById('gapYVal').textContent = state.annualGapY + 'px';
+          renderMainCanvas(false);
+        });
+        document.getElementById('sunColor').addEventListener('input', function (e) { state.sunColor = e.target.value; renderMainCanvas(false); });
+        document.getElementById('numColor').addEventListener('input', function (e) { state.numColor = e.target.value; renderMainCanvas(false); });
+        document.getElementById('satColor').addEventListener('input', function (e) { state.satColor = e.target.value; renderMainCanvas(false); });
+        document.getElementById('numStrokeWidth').addEventListener('input', function (e) {
+          state.numStrokeWidth = parseFloat(e.target.value) || 0;
+          document.getElementById('strokeWidthVal').textContent = state.numStrokeWidth + 'px';
+          renderMainCanvas(false);
+        });
+        document.getElementById('numStrokeColor').addEventListener('input', function (e) { state.numStrokeColor = e.target.value; renderMainCanvas(false); });
+        document.getElementById('shadowToggle').addEventListener('change', function (e) { state.shadowEnabled = e.target.checked; renderMainCanvas(false); });
+        document.getElementById('shadowBlur').addEventListener('input', function (e) {
+          state.shadowBlur = parseInt(e.target.value, 10) || 0;
+          document.getElementById('shadowBlurVal').textContent = state.shadowBlur + 'px';
+          renderMainCanvas(false);
+        });
+        document.getElementById('shadowColor').addEventListener('input', function (e) { state.shadowColor = e.target.value; renderMainCanvas(false); });
+
+        // 1080x1920 PNG 저장
+        document.getElementById('btnExportPng').addEventListener('click', function () {
+          renderMainCanvas(true);
+          var url = mainCanvas.toDataURL('image/png', 1.0);
+          renderMainCanvas(false);
+          var mm = String(state.month).padStart(2, '0');
+          var filename = state.mode === 'annual'
+            ? 'fabric_calendar_' + state.year + '_annual.png'
+            : 'fabric_calendar_' + state.year + mm + '.png';
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          document.getElementById('savedFileName').textContent = '파일명: ' + filename;
+          saveModal.classList.remove('hidden');
+        });
+
+        syncCalendarModeUI();
+        renderPatchThumbStrip();
+      }
+
+      window.addEventListener('load', function () {
+        renderPatternGrid();
+        initUI();
+        renderCutterCanvas();
+        renderMainCanvas(false);
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () { renderMainCanvas(false); });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
